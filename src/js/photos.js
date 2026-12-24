@@ -165,20 +165,23 @@ export class PhotoSnowGallery {
         };
     }
 
-    async addFiles(fileList) {
-        const files = Array.from(fileList || []);
-        if (!files.length) return 0;
+    async addPhotoSources(items) {
+        const list = Array.from(items || []).filter(Boolean);
+        if (!list.length) return 0;
 
         const isPortrait = window.innerWidth < window.innerHeight;
         const startIdx = this.entries.length;
-        const totalAfter = startIdx + files.length;
+        const totalAfter = startIdx + list.length;
         const cardGeo = new THREE.PlaneGeometry(1.32, 1.62);
 
-        for (let i = 0; i < files.length; i++) {
-            const file = files[i];
+        for (let i = 0; i < list.length; i++) {
+            const raw = list[i];
             const idx = startIdx + i;
-            const src = URL.createObjectURL(file);
-            const name = file.name.replace(/\.[^.]+$/, "") || `Noel #${idx + 1}`;
+            const src = typeof raw === "string" ? raw : raw.src;
+            if (!src) continue;
+            const name = (typeof raw === "object" && raw.name) ? raw.name : `Noel #${idx + 1}`;
+            const isObjectUrl = Boolean(typeof raw === "object" && raw.isObjectUrl);
+
             const img = await loadImage(src);
             const tex = createPolaroidTexture(img, name);
             const mat = new THREE.MeshBasicMaterial({
@@ -199,6 +202,7 @@ export class PhotoSnowGallery {
             this.entries.push({
                 src,
                 name,
+                isObjectUrl,
                 mesh,
                 mat,
                 side,
@@ -215,7 +219,18 @@ export class PhotoSnowGallery {
             });
         }
         cardGeo.dispose();
-        return files.length;
+        return list.length;
+    }
+
+    async addFiles(fileList) {
+        const files = Array.from(fileList || []);
+        if (!files.length) return 0;
+        const mapped = files.map((file, idx) => ({
+            src: URL.createObjectURL(file),
+            name: file.name.replace(/\.[^.]+$/, "") || `Noel #${this.entries.length + idx + 1}`,
+            isObjectUrl: true
+        }));
+        return this.addPhotoSources(mapped);
     }
 
     recomputeLanes() {
@@ -235,7 +250,7 @@ export class PhotoSnowGallery {
             if (entry.mesh.geometry) entry.mesh.geometry.dispose();
             if (entry.mat.map) entry.mat.map.dispose();
             entry.mat.dispose();
-            if (entry.src) URL.revokeObjectURL(entry.src);
+            if (entry.isObjectUrl && entry.src) URL.revokeObjectURL(entry.src);
         }
         this.entries = [];
     }

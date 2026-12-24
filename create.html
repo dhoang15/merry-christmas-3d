@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tạo Thiệp Giáng Sinh 3D &amp; Mã QR 💌</title>
+    <link rel="stylesheet" href="src/styles/create.css" />
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+</head>
+<body>
+    <div class="bg-snow" aria-hidden="true"></div>
+
+    <main class="creator-shell">
+        <header class="creator-header">
+            <span class="creator-badge">🎄 Merry Christmas 3D</span>
+            <h1>Nhập nội dung</h1>
+            <p>Tạo link &amp; thiệp mã QR lãng mạn gửi riêng người thương</p>
+        </header>
+
+        <form id="creator-form" class="creator-form" novalidate>
+            <!-- Title & Subtitle -->
+            <section class="field-card">
+                <label class="field-label" for="input-title">Tiêu đề</label>
+                <input id="input-title" class="text-input" type="text" maxlength="40" placeholder="Ví dụ: Merry Christmas / Chào Công Chúa" value="Merry Christmas" />
+
+                <label class="field-label mt" for="input-subtitles">Phụ đề nhỏ (mỗi dòng 1 câu)</label>
+                <textarea id="input-subtitles" class="text-area short" rows="2" maxlength="160" placeholder="Giáng Sinh an lành nhé!">Giáng Sinh an lành nhé!
+Mọi ước mơ đều trở thành hiện thực ✨</textarea>
+            </section>
+
+            <!-- Passcode Toggle -->
+            <section class="field-card">
+                <div class="switch-row">
+                    <div>
+                        <div class="field-label inline">🔒 Khóa mật mã 4 số</div>
+                        <p class="field-hint">Bật thì người mở phải nhập đúng mật mã; tắt thì vào thẳng.</p>
+                    </div>
+                    <label class="toggle-switch" aria-label="Bật hoặc tắt mật mã 4 số">
+                        <input id="toggle-passcode" type="checkbox" />
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+
+                <div id="passcode-fields" class="passcode-fields hidden">
+                    <label class="field-label mt" for="input-passcode">Mật mã (4 chữ số)</label>
+                    <input id="input-passcode" class="text-input code-input" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Ví dụ: 2512" />
+
+                    <label class="field-label mt" for="input-hint">Gợi ý mật mã (tùy chọn)</label>
+                    <input id="input-hint" class="text-input" type="text" maxlength="60" placeholder="Ví dụ: Ngày Giáng Sinh / Ngày sinh nhật" />
+                </div>
+            </section>
+
+            <!-- Card Wish Message -->
+            <section class="field-card">
+                <label class="field-label" for="input-letter-title">Tiêu đề trong thiệp</label>
+                <input id="input-letter-title" class="text-input" type="text" maxlength="40" value="MERRY CHRISTMAS" />
+
+                <label class="field-label mt" for="input-letter">Lời chúc</label>
+                <textarea id="input-letter" class="text-area" rows="4" maxlength="400" placeholder="Gửi những lời chúc ấm áp nhất...">Chúc bạn một mùa Giáng Sinh thật ấm áp và tràn đầy yêu thương! Mong rằng những ngày lễ này sẽ mang đến cho bạn những khoảnh khắc tuyệt vời bên gia đình và người thương.</textarea>
+                <div class="char-counter"><span id="letter-count">0</span> / 400</div>
+            </section>
+
+            <!-- 3D Starburst Wishes -->
+            <section class="field-card">
+                <label class="field-label" for="input-wishes">Chữ 3D bung ra từ vì sao (mỗi dòng 1 câu)</label>
+                <textarea id="input-wishes" class="text-area short" rows="3" maxlength="200" placeholder="Giáng Sinh an lành ✨">Giáng Sinh an lành
+Mọi điều ước đều thành hiện thực
+Một năm mới đầy may mắn</textarea>
+            </section>
+
+            <!-- Photos (Optional) -->
+            <section class="field-card">
+                <div class="field-label">Ảnh kỷ niệm (Polaroid trôi 2 bên cánh)</div>
+                <p class="field-hint">Tùy chọn · Tự nén gọn để đính kèm vào link chia sẻ (khuyên dùng 1–4 ảnh).</p>
+                <input id="input-photos" type="file" accept="image/*" multiple hidden />
+                <button id="btn-pick-photos" class="btn-upload" type="button">📷 Upload ảnh từ máy</button>
+                <div id="photo-preview-list" class="photo-preview-list"></div>
+
+                <label class="field-label mt" for="input-photo-urls">Hoặc dán link ảnh trực tiếp (mỗi dòng 1 link HTTPS)</label>
+                <textarea id="input-photo-urls" class="text-area short" rows="2" placeholder="https://.../anh1.jpg"></textarea>
+            </section>
+
+            <!-- Music Selection -->
+            <section class="field-card">
+                <label class="field-label" for="select-music">♪ Nhạc nền</label>
+                <select id="select-music" class="select-input">
+                    <option value="assets/audio/last-christmas.mp3">Last Christmas (.seventhu — mặc định)</option>
+                    <option value="custom">Link nhạc MP3 tùy chỉnh...</option>
+                </select>
+                <input id="input-custom-music" class="text-input mt hidden" type="url" placeholder="https://.../nhac-giang-sinh.mp3" />
+            </section>
+
+            <!-- Generate Button -->
+            <button id="btn-generate" class="btn-primary" type="submit">✨ TẠO LINK</button>
+        </form>
+
+        <!-- Result Panel (appears after generating link) -->
+        <section id="result-panel" class="result-panel hidden" aria-live="polite">
+            <div class="result-note">
+                “Bạn nhớ <strong>copy link</strong> để gửi ngay, hoặc nhấn <strong>Tạo QR</strong> để tải tấm thiệp lá thư lãng mạn tặng người ấy nhé!” 💌
+            </div>
+            <div class="link-box">
+                <input id="output-link" class="text-input link-input" type="text" readonly aria-label="Link chia sẻ" />
+            </div>
+            <p id="link-size-warn" class="size-warn hidden"></p>
+            <div class="result-actions">
+                <button id="btn-copy-link" class="btn-action" type="button">📋 Copy Link</button>
+                <button id="btn-preview-link" class="btn-action secondary" type="button">👁️ Xem thử</button>
+                <button id="btn-open-qr" class="btn-action qr" type="button">💌 Tạo QR</button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Romantic Envelope QR Card Modal -->
+    <div id="qr-modal" class="qr-modal hidden" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
+        <div class="qr-modal-box">
+            <button id="btn-close-qr" class="qr-close-btn" type="button" aria-label="Đóng">✕</button>
+            <h2 id="qr-modal-title">Thiệp QR Lá Thư Giáng Sinh 💌</h2>
+            <div class="qr-canvas-wrap">
+                <canvas id="qr-card-canvas" width="900" height="1180"></canvas>
+            </div>
+            <p id="qr-note" class="qr-note hidden"></p>
+            <button id="btn-download-qr" class="btn-primary compact" type="button">⬇️ Tải ảnh thiệp QR (.png)</button>
+        </div>
+    </div>
+
+    <div id="creator-toast" class="creator-toast hidden" role="status"></div>
+
+    <script type="module" src="src/js/create.js"></script>
+</body>
+</html>

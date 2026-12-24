@@ -1,13 +1,14 @@
 // ==========================================
-// HAND TRACKER (MediaPipe Tasks Vision - Webcam AI)
-// Lazy-loaded when the user enables "🖐️ Tương tác tay"
+// HAND TRACKER (MediaPipe Tasks Vision - High Accuracy 3D Landmark Engine)
+// - Uses worldLandmarks (3D real-world coordinates) for joint angle precision
+// - Majority vote smoothing over last 6 frames + debounce to eliminate jitter
+// - Anti-confusion rules separating FIST (✊) vs PINCH (👌) vs THUMBS_UP (👍)
 // ==========================================
 
 const VISION_BUNDLE_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 const WASM_BASE_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
 const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
 
-// MediaPipe 21-point hand skeleton connections
 const HAND_CONNECTIONS = [
     [0, 1], [1, 2], [2, 3], [3, 4],       // Thumb
     [0, 5], [5, 6], [6, 7], [7, 8],       // Index
@@ -26,19 +27,21 @@ export const GESTURE_LABELS = {
     PINCH: "👌 Trái tim & ảnh"
 };
 
-function dist2D(a, b) {
-    return Math.hypot(a.x - b.x, a.y - b.y);
+function dist3D(a, b) {
+    return Math.hypot(a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0));
+}
+
+function jointAngleDeg(a, b, c) {
+    const abx = a.x - b.x, aby = a.y - b.y, abz = (a.z || 0) - (b.z || 0);
+    const cbx = c.x - b.x, cby = c.y - b.y, cbz = (c.z || 0) - (b.z || 0);
+    const magAB = Math.hypot(abx, aby, abz);
+    const magCB = Math.hypot(cbx, cby, cbz);
+    if (magAB < 1e-6 || magCB < 1e-6) return 0;
+    const cos = Math.max(-1, Math.min(1, (abx * cbx + aby * cby + abz * cbz) / (magAB * magCB)));
+    return (Math.acos(cos) * 180) / Math.PI;
 }
 
 export class HandTracker {
-    /**
-     * @param {object} options
-     * @param {HTMLVideoElement} options.videoEl
-     * @param {HTMLCanvasElement} options.canvasEl
-     * @param {(payload: { gesture: string, triggered: boolean, handX: number, handY: number }) => void} options.onUpdate
-     * @param {(msg: string) => void} options.onStatus
-     * @param {(errMsg: string) => void} options.onError
-     */
     constructor({ videoEl, canvasEl, onUpdate, onStatus, onError }) {
         this.videoEl = videoEl;
         this.canvasEl = canvasEl;
@@ -53,15 +56,16 @@ export class HandTracker {
         this.rafId = 0;
         this.lastVideoTime = -1;
 
-        // Smoothed hand position (0..1, mirrored X so moving right rotates right)
         this.smoothX = 0.5;
         this.smoothY = 0.5;
 
-        // Gesture debounce (~350ms)
+        // Temporal smoothing: majority vote over last 6 frames + 280ms stability
+        this.history = [];
+        this.historySize = 6;
         this.candidateGesture = "NONE";
         this.candidateSince = 0;
         this.activeGesture = "NONE";
-        this.debounceMs = 350;
+        this.debounceMs = 280;
     }
 
     async loadModel() {
@@ -72,24 +76,22 @@ export class HandTracker {
         const fileset = await vision.FilesetResolver.forVisionTasks(WASM_BASE_URL);
 
         const baseOptions = { modelAssetPath: MODEL_URL };
+        const opts = {
+            runningMode: "VIDEO",
+            numHands: 1,
+            minHandDetectionConfidence: 0.6,
+            minHandPresenceConfidence: 0.6,
+            minTrackingConfidence: 0.6
+        };
         try {
             this.handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
                 baseOptions: { ...baseOptions, delegate: "GPU" },
-                runningMode: "VIDEO",
-                numHands: 1,
-                minHandDetectionConfidence: 0.55,
-                minHandPresenceConfidence: 0.55,
-                minTrackingConfidence: 0.5
+                ...opts
             });
         } catch {
-            // Fallback to CPU delegate when GPU WebGL delegate is unavailable
             this.handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
                 baseOptions: { ...baseOptions, delegate: "CPU" },
-                runningMode: "VIDEO",
-                numHands: 1,
-                minHandDetectionConfidence: 0.55,
-                minHandPresenceConfidence: 0.55,
-                minTrackingConfidence: 0.5
+                ...opts
             });
         }
     }
@@ -98,14 +100,18 @@ export class HandTracker {
         if (this.running) return true;
 
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            this.onError("Trình duyệt không hỗ trợ webcam. Hãy mở bằng localhost hoặc HTTPS.");
+            this.onError("Trình duyệt không hỗ trợ webcam. Hãy mở bằng HTTPS hoặc localhost.");
             return false;
         }
 
         try {
             this.onStatus("Xin quyền camera...");
             this.stream = await navigator.mediaDevices.getUserMedia({
-                video: { width: 320, height: 240, facingMode: "user" },
+                video: {
+                    width: { ideal: 640 },
+                    height: { ideal: 480 },
+                    facingMode: "user"
+                },
                 audio: false
             });
             this.videoEl.srcObject = this.stream;
@@ -116,6 +122,7 @@ export class HandTracker {
             this.running = true;
             this.activeGesture = "NONE";
             this.candidateGesture = "NONE";
+            this.history = [];
             this.lastVideoTime = -1;
             this.onStatus(GESTURE_LABELS.NONE);
             this.loop();
@@ -144,75 +151,94 @@ export class HandTracker {
             this.stream.getTracks().forEach((track) => track.stop());
             this.stream = null;
         }
-        if (this.videoEl) {
-            this.videoEl.srcObject = null;
-        }
-        if (this.ctx) {
-            this.ctx.clearRect(0, 0, this.canvasEl.width, this.canvasEl.height);
-        }
+        if (this.videoEl) this.videoEl.srcObject = null;
+        if (this.ctx) this.ctx.clearRect(0, 0, this.canvasEl.width, this.canvasEl.height);
         this.activeGesture = "NONE";
         this.candidateGesture = "NONE";
+        this.history = [];
     }
 
-    classifyGesture(lm) {
+    /**
+     * Uses 3D worldLandmarks (metric scale) when available for angle-invariant classification.
+     * Falls back seamlessly to normalized 2D landmarks.
+     */
+    classifyGesture(lm3d, lm2d) {
+        const lm = lm3d || lm2d;
         const wrist = lm[0];
-        const thumbTip = lm[4];
-        const thumbIp = lm[3];
-        const thumbMcp = lm[2];
+        const palmScale = Math.max(0.04, dist3D(wrist, lm[9]));
 
-        const indexTip = lm[8], indexPip = lm[6];
-        const middleTip = lm[12], middlePip = lm[10];
-        const ringTip = lm[16], ringPip = lm[14];
-        const pinkyTip = lm[20], pinkyPip = lm[18];
+        const fingerState = (mcpIdx, pipIdx, dipIdx, tipIdx) => {
+            const pipAngle = jointAngleDeg(lm[mcpIdx], lm[pipIdx], lm[tipIdx]);
+            const dipAngle = jointAngleDeg(lm[pipIdx], lm[dipIdx], lm[tipIdx]);
+            const dTip = dist3D(wrist, lm[tipIdx]);
+            const dPip = dist3D(wrist, lm[pipIdx]);
+            const dMcp = dist3D(wrist, lm[mcpIdx]);
 
-        // Scale-invariant extension checks using distance from wrist
-        const palmScale = Math.max(0.08, dist2D(wrist, lm[9]));
-        const isExtended = (tip, pip) => dist2D(wrist, tip) > dist2D(wrist, pip) + palmScale * 0.14;
-        const isFolded = (tip, pip) => dist2D(wrist, tip) < dist2D(wrist, pip) + palmScale * 0.08;
+            const extended = pipAngle > 148 && dipAngle > 142 && dTip > dPip * 1.06;
+            const folded = pipAngle < 126 || dTip < dMcp * 1.28;
+            return { extended, folded, pipAngle };
+        };
 
-        const indexExt = isExtended(indexTip, indexPip);
-        const middleExt = isExtended(middleTip, middlePip);
-        const ringExt = isExtended(ringTip, ringPip);
-        const pinkyExt = isExtended(pinkyTip, pinkyPip);
+        const index = fingerState(5, 6, 7, 8);
+        const middle = fingerState(9, 10, 11, 12);
+        const ring = fingerState(13, 14, 15, 16);
+        const pinky = fingerState(17, 18, 19, 20);
 
-        const indexFold = isFolded(indexTip, indexPip);
-        const middleFold = isFolded(middleTip, middlePip);
-        const ringFold = isFolded(ringTip, ringPip);
-        const pinkyFold = isFolded(pinkyTip, pinkyPip);
+        const thumbAngle = jointAngleDeg(lm[1], lm[2], lm[4]);
+        const thumbSpread = dist3D(lm[4], lm[17]) / palmScale;
+        const thumbExtended = thumbAngle > 138 && thumbSpread > 0.88;
 
-        const pinchDist = dist2D(thumbTip, indexTip);
-
-        // 1. PINCH (👌): thumb tip & index tip close together
-        if (pinchDist < 0.055) {
-            return "PINCH";
-        }
-
-        // 2. THUMBS_UP (👍): thumb pointing upward above wrist & MCP, 4 fingers curled
-        const thumbUp = thumbTip.y < thumbIp.y - 0.025 &&
-            thumbTip.y < thumbMcp.y - 0.045 &&
-            thumbTip.y < wrist.y - 0.09;
-        if (thumbUp && indexFold && middleFold && ringFold && pinkyFold) {
+        // 1. THUMBS_UP (👍): thumb straight & clearly above index MCP in screen Y, 4 fingers curled
+        const thumbTip2d = lm2d[4];
+        const indexMcp2d = lm2d[5];
+        const wrist2d = lm2d[0];
+        const palm2d = Math.max(0.05, Math.hypot(wrist2d.x - lm2d[9].x, wrist2d.y - lm2d[9].y));
+        const thumbPointingUp = thumbTip2d.y < indexMcp2d.y - palm2d * 0.16 && thumbTip2d.y < wrist2d.y - palm2d * 0.42;
+        if (thumbAngle > 135 && thumbPointingUp && index.folded && middle.folded && ring.folded && pinky.folded) {
             return "THUMBS_UP";
         }
 
-        // 3. PEACE (✌️): index + middle extended, ring + pinky folded
-        if (indexExt && middleExt && ringFold && pinkyFold) {
+        // 2. PINCH (👌): thumb tip & index tip close together AND at least one other finger is NOT tightly folded
+        // (prevents confusing a closed FIST with PINCH!)
+        const pinchRatio = dist3D(lm[4], lm[8]) / palmScale;
+        const otherFingersOpen = !middle.folded || !ring.folded || !pinky.folded;
+        if (pinchRatio < 0.34 && otherFingersOpen) {
+            return "PINCH";
+        }
+
+        // 3. PEACE (✌️): index + middle straight & clearly spread apart, ring + pinky folded
+        const vSpread = dist3D(lm[8], lm[12]) / palmScale;
+        if (index.extended && middle.extended && vSpread > 0.22 && ring.folded && pinky.folded) {
             return "PEACE";
         }
 
-        // 4. OPEN_PALM (🖐️): 4 fingers (or >=3 fingers + wide thumb) extended
-        const extCount = (indexExt ? 1 : 0) + (middleExt ? 1 : 0) + (ringExt ? 1 : 0) + (pinkyExt ? 1 : 0);
-        const thumbWide = dist2D(thumbTip, lm[17]) > palmScale * 0.85;
-        if (extCount >= 4 || (extCount >= 3 && thumbWide)) {
+        // 4. OPEN_PALM (🖐️): 4 fingers straight (or 3 straight + wide thumb)
+        const extCount = (index.extended ? 1 : 0) + (middle.extended ? 1 : 0) + (ring.extended ? 1 : 0) + (pinky.extended ? 1 : 0);
+        if (extCount >= 4 || (extCount >= 3 && thumbExtended)) {
             return "OPEN_PALM";
         }
 
         // 5. FIST (✊): all 4 fingers folded
-        if (indexFold && middleFold && ringFold && pinkyFold) {
+        if (index.folded && middle.folded && ring.folded && pinky.folded) {
             return "FIST";
         }
 
         return "NONE";
+    }
+
+    pushVote(rawGesture) {
+        this.history.push(rawGesture);
+        if (this.history.length > this.historySize) this.history.shift();
+        const counts = new Map();
+        for (const g of this.history) {
+            counts.set(g, (counts.get(g) || 0) + 1);
+        }
+        let best = "NONE";
+        let bestCount = 0;
+        for (const [g, c] of counts.entries()) {
+            if (c > bestCount) { best = g; bestCount = c; }
+        }
+        return bestCount >= 4 ? best : "NONE";
     }
 
     drawLandmarks(lm) {
@@ -220,31 +246,25 @@ export class HandTracker {
         const h = this.canvasEl.height;
         const ctx = this.ctx;
         ctx.clearRect(0, 0, w, h);
-
         if (!lm) return;
 
-        // Draw bones (mirrored X to match flipped video preview)
         ctx.lineWidth = 2.2;
-        ctx.strokeStyle = "rgba(255, 198, 227, 0.88)";
-        ctx.shadowBlur = 8;
-        ctx.shadowColor = "rgba(255, 126, 179, 0.8)";
+        ctx.strokeStyle = "rgba(255, 224, 240, 0.9)";
+        ctx.shadowBlur = 7;
+        ctx.shadowColor = "rgba(255, 160, 210, 0.75)";
         ctx.beginPath();
         for (const [a, b] of HAND_CONNECTIONS) {
-            const p1 = lm[a];
-            const p2 = lm[b];
-            ctx.moveTo((1 - p1.x) * w, p1.y * h);
-            ctx.lineTo((1 - p2.x) * w, p2.y * h);
+            ctx.moveTo((1 - lm[a].x) * w, lm[a].y * h);
+            ctx.lineTo((1 - lm[b].x) * w, lm[b].y * h);
         }
         ctx.stroke();
 
-        // Draw 21 landmark dots
-        ctx.shadowBlur = 6;
+        ctx.shadowBlur = 5;
         for (let i = 0; i < lm.length; i++) {
-            const p = lm[i];
             const isTip = i === 4 || i === 8 || i === 12 || i === 16 || i === 20;
-            ctx.fillStyle = isTip ? "#ffffff" : "#ff8ec7";
+            ctx.fillStyle = isTip ? "#ffffff" : "#ffd86b";
             ctx.beginPath();
-            ctx.arc((1 - p.x) * w, p.y * h, isTip ? 3.8 : 2.5, 0, Math.PI * 2);
+            ctx.arc((1 - lm[i].x) * w, lm[i].y * h, isTip ? 3.8 : 2.4, 0, Math.PI * 2);
             ctx.fill();
         }
         ctx.shadowBlur = 0;
@@ -268,30 +288,31 @@ export class HandTracker {
             return;
         }
 
-        const landmarks = result && result.landmarks && result.landmarks[0];
-        this.drawLandmarks(landmarks);
+        const lm2d = result && result.landmarks && result.landmarks[0];
+        const lm3d = result && result.worldLandmarks && result.worldLandmarks[0];
+        this.drawLandmarks(lm2d);
 
         let rawGesture = "NONE";
-        if (landmarks) {
-            // Track mirrored palm center (landmark 9) with EMA smoothing
-            const rawX = 1 - landmarks[9].x;
-            const rawY = landmarks[9].y;
-            this.smoothX += (rawX - this.smoothX) * 0.25;
-            this.smoothY += (rawY - this.smoothY) * 0.25;
-            rawGesture = this.classifyGesture(landmarks);
+        if (lm2d) {
+            const rawX = 1 - lm2d[9].x;
+            const rawY = lm2d[9].y;
+            this.smoothX += (rawX - this.smoothX) * 0.28;
+            this.smoothY += (rawY - this.smoothY) * 0.28;
+            rawGesture = this.classifyGesture(lm3d, lm2d);
         }
 
-        // Debounce transitions to prevent flicker
-        if (rawGesture !== this.candidateGesture) {
-            this.candidateGesture = rawGesture;
+        const voted = this.pushVote(rawGesture);
+
+        if (voted !== this.candidateGesture) {
+            this.candidateGesture = voted;
             this.candidateSince = now;
         }
 
         let triggered = false;
-        if (now - this.candidateSince >= this.debounceMs && rawGesture !== this.activeGesture) {
-            this.activeGesture = rawGesture;
-            triggered = rawGesture !== "NONE";
-            this.onStatus(GESTURE_LABELS[rawGesture] || GESTURE_LABELS.NONE);
+        if (now - this.candidateSince >= this.debounceMs && voted !== this.activeGesture) {
+            this.activeGesture = voted;
+            triggered = voted !== "NONE";
+            this.onStatus(GESTURE_LABELS[voted] || GESTURE_LABELS.NONE);
         }
 
         this.onUpdate({

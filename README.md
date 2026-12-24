@@ -1,30 +1,38 @@
 # Merry Christmas 3D 🎄
 
-Trải nghiệm web Giáng Sinh 3D tương tác bằng **Three.js + Custom GLSL Micro-Pixel Shader + MediaPipe Hand Tracking AI**.
+Trải nghiệm web Giáng Sinh 3D tương tác bằng **Three.js + Custom GLSL Micro-Pixel Shader + MediaPipe Hand Tracking AI**, kèm trang tạo link & **Thiệp QR Lá Thư** có tùy chọn mật mã 4 số.
 
 ## Điểm nổi bật
 
-- **Kịch bản điện ảnh 5 bước** *(mặc định ở chế độ **⏸ Tự chọn** — chạm/nhấn màn hình để qua cảnh, hoặc bấm bật **▶ Auto**)*:
-  1. **Cây thông 3D (6 đợt dựng hình)** — 18.000 hạt micro-pixel tạo tán lá 8 tầng, thân gỗ, đế tuyết xanh băng, ngôi sao 5 cánh, ruy-băng xoắn đỏ, 6 hộp quà thắt nơ và 32 quả châu đá quý.
-  2. **Mưa sao băng đâm vào cây thông** — Ngôi sao băng lớn có đuôi lửa 220 hạt lao tăng tốc, vỡ tan vật lý xuyên tâm + 220 tàn lửa rơi theo trọng lực + rung camera nhẹ.
-  3. **Bùm nở ra Thiệp chúc mừng** — Hộp thiệp nền tối viền nét đứt chạy chữ kiểu máy đánh chữ (nhấn `⊗` hoặc chờ để đóng).
-  4. **Từ thiệp bung ra vô số vì sao → Chữ chúc mừng 3D** — Hạt bung tỏa khắp bầu trời rồi hội tụ thành lời chúc tiếng Việt (tự xuống dòng gọn trên điện thoại).
-  5. **Trái tim Halo 3D** — Trái tim nổi khối kèm vành đai bụi sao nghiêng kiểu Sao Thổ trên đế tuyết phát sáng.
-- **Đổi màu liên tục mượt mà** giữa 3 bảng màu (`Emerald Royal` → `Silver Rose` → `Aurora Gold`).
-- **Ảnh Polaroid giấy mờ tự nhiên** *(mặc định 0 ảnh mẫu)* — Người dùng tự thêm qua nút **`📷 Thêm ảnh`**, ảnh trôi nhẹ như tuyết ở **2 bên cánh trống** (chỉ hiện ở cảnh **Cây thông** và **Trái tim**, không che khuất hình chính).
-- **Điều khiển bằng tay AI (MediaPipe Webcam)** — Nhấn nút camera tròn nhỏ ở góc trên phải:
+- **Trang chính tối giản (`index.html`)** — Mặc định chạy bản của chủ repo (không hỏi mật mã, vào thẳng chế độ **⏸ Tự chọn**):
+  - Góc trên phải **chỉ còn 2 nút tròn tinh tế**: **Camera điều khiển tay AI** và **Nốt nhạc SVG** (thay biểu tượng loa).
+  - Góc trên trái có nút **`⏸ Tự chọn` / `▶ Auto`**.
+  - **Hỗ trợ phóng to/thu nhỏ 2 ngón tay (pinch-to-zoom)** trên điện thoại và cuộn chuột trên máy tính.
+- **Kịch bản điện ảnh 5 bước**:
+  1. **Cây thông 3D (6 đợt dựng hình)** — 18.000 hạt micro-pixel.
+  2. **Mưa sao băng đâm vào cây thông** — Lõi sao băng sắc nét + đuôi lửa 220 hạt, vỡ tan vật lý xuyên tâm, 220 tàn lửa trọng lực & rung camera nhẹ.
+  3. **Bùm nở ra Thiệp chúc mừng** — Gõ chữ tiếng Việt kiểu máy đánh chữ.
+  4. **Từ thiệp bung ra vô số vì sao → Chữ chúc mừng 3D** — Tự xuống dòng gọn trên điện thoại.
+  5. **Trái tim Halo 3D** — Kèm vành đai bụi sao nghiêng kiểu Sao Thổ.
+- **Ảnh Polaroid giấy mờ tự nhiên** *(mặc định 0 ảnh mẫu)* — Trôi nhẹ như tuyết ở **2 bên cánh trống** (chỉ hiện ở cảnh **Cây thông** và **Trái tim**, không bao giờ che hình chính).
+- **Nhận diện tay AI chuẩn xác (`hand-tracker.js`)** — Dùng `worldLandmarks` 3D tính góc khớp ngón tay + bỏ phiếu đa số 6 khung hình để chống nhầm `✊` với `👌`:
   - `✊` Nắm tay: Cây thông 3D
   - `👍` Ngón cái: Sao băng đâm cây & mở thiệp
   - `🖐️` Xòe tay: Bung vô số vì sao & xoay 3D
   - `✌️` 2 ngón: Chữ chúc mừng 3D
   - `👌` Chụm ngón: Trái tim Halo & phóng to ảnh
-- **Nhạc nền tích hợp**: `Last Christmas` (`assets/audio/last-christmas.mp3`).
+- **Trang tạo link & QR riêng tư (`/create.html`)** — Không gắn link từ trang chính; ai được bạn gửi đường dẫn `/create.html` mới mở được:
+  - Tự nhập tiêu đề, phụ đề, lời chúc thiệp, câu chữ 3D, chọn nhạc nền và thêm ảnh Polaroid.
+  - **Công tắc khóa mật mã 4 số** (bật thì người nhận nhập đúng mật mã mới mở được, tắt thì vào thẳng).
+  - Tạo link qua chính domain GitHub Pages / Vercel của bạn (`#d=...`) không cần backend.
+  - **Tạo QR trong lá thư Giáng Sinh lãng mạn** (`900×1180 PNG`, có nút tải ảnh về gửi ngay).
 
 ## Cấu trúc thư mục
 
 ```text
 merry-christmas-3d/
-├── index.html
+├── index.html                # Trang chính 3D (gọn sạch, mặc định của chủ repo)
+├── create.html               # Trang riêng tư tạo nội dung, link, mật mã & thiệp QR
 ├── package.json
 ├── vercel.json
 ├── .gitignore
@@ -35,38 +43,27 @@ merry-christmas-3d/
 │   └── audio/
 │       └── last-christmas.mp3
 └── src/
-    ├── config.js
+    ├── config.js             # Cấu hình mặc định của chủ repo
     ├── styles/
-    │   └── main.css
+    │   ├── main.css          # Style trang chính 3D & khóa mật mã
+    │   └── create.css        # Style trang tạo thiệp & QR
     └── js/
         ├── palettes.js       # 3 bảng màu xoay vòng liên tục
         ├── shaders.js        # GLSL micro-pixel shader (18.000 hạt)
         ├── shapes.js         # Hình học 3D (Cây thông, Sao, Chữ, Trái tim Halo)
         ├── photos.js         # Thẻ ảnh Polaroid tự nhiên trôi 2 bên cánh
         ├── effects.js        # Sao băng, tàn lửa trọng lực, pháo hoa, tuyết
-        ├── hand-tracker.js   # Nhận diện 5 cử chỉ tay MediaPipe
-        └── main.js           # Điều phối cảnh, Auto/Thủ công & vòng lặp render
+        ├── hand-tracker.js   # Nhận diện 5 cử chỉ tay AI (3D worldLandmarks)
+        ├── share-codec.js    # Nén/giải mã dữ liệu chia sẻ qua URL hash
+        ├── create.js         # Logic trang tạo link & vẽ lá thư QR
+        └── main.js           # Điều phối cảnh, pinch-to-zoom, mật mã & render
 ```
 
-## Cách chạy trên máy tính
+## Cách chạy cục bộ
 
 ```bash
 npm start
 ```
 
-Sau đó mở trình duyệt vào: **`http://localhost:3000/`**
-
-## Tùy chỉnh nhanh
-
-Mở file [src/config.js](src/config.js) để đổi:
-- `recipientName`, `introHeading`, `introSubtitles`
-- `letterTitle`, `letterMessage` (lời chúc trên thiệp)
-- `morphTexts` (các câu chữ hạt 3D)
-- `musicSrc` (nhạc nền)
-- `defaultPalette` (`"royal"`, `"rose"`, `"aurora"`) và `paletteCycleSeconds`
-
-## Deploy miễn phí (để dùng Camera AI trên điện thoại)
-
-Trình duyệt điện thoại yêu cầu `https://` để bật camera nhận diện cử chỉ tay:
-- **GitHub Pages**: `Settings → Pages → Deploy from branch (main / root)`.
-- **Vercel / Netlify**: Import repo trực tiếp là chạy ngay (không cần bước build).
+- Trang chính: **`http://localhost:3000/`**
+- Trang tạo link & QR (chỉ chia sẻ cho người bạn muốn): **`http://localhost:3000/create.html`**

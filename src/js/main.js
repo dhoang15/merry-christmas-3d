@@ -5,8 +5,9 @@ import { MAIN_COUNT, createAllShapes, rebuildTextShape } from "./shapes.js";
 import { EffectsController } from "./effects.js";
 import { PhotoSnowGallery } from "./photos.js";
 import { HandTracker, GESTURE_LABELS } from "./hand-tracker.js";
+import { readSharePayloadFromUrl } from "./share-codec.js";
 
-const CONFIG = window.CHRISTMAS_CONFIG || {
+const DEFAULT_CONFIG = window.CHRISTMAS_CONFIG || {
     recipientName: "Bạn",
     defaultPalette: "royal",
     paletteCycleSeconds: 10,
@@ -18,6 +19,8 @@ const CONFIG = window.CHRISTMAS_CONFIG || {
     morphTexts: ["Giáng Sinh an lành\nvà thật ấm áp ✨", "Mọi điều ước đều\ntrở thành hiện thực"],
     autoDurations: { tree: 9000, meteor: 2400, letter: 9500, starburst: 3000, textEach: 3200, heart: 9000 }
 };
+
+let ACTIVE_CONFIG = { ...DEFAULT_CONFIG };
 
 // ==========================================
 // DOM REFERENCES
@@ -33,9 +36,6 @@ const letterTitle = document.getElementById("letter-title");
 const letterBody = document.getElementById("letter-body");
 const btnCloseLetter = document.getElementById("btn-close-letter");
 const btnAuto = document.getElementById("btn-auto");
-const btnUpload = document.getElementById("btn-upload");
-const photoInput = document.getElementById("photo-input");
-const btnClearPhotos = document.getElementById("btn-clear-photos");
 const btnHand = document.getElementById("btn-hand");
 const btnMusic = document.getElementById("btn-music");
 const bgMusic = document.getElementById("bg-music");
@@ -48,13 +48,15 @@ const photoZoomOverlay = document.getElementById("photo-zoom-overlay");
 const photoZoomImg = document.getElementById("photo-zoom-img");
 const photoZoomCaption = document.getElementById("photo-zoom-caption");
 const btnCloseZoom = document.getElementById("btn-close-zoom");
+const passcodeGate = document.getElementById("passcode-gate");
+const passcodeCard = passcodeGate.querySelector(".passcode-card");
+const passcodeHint = document.getElementById("passcode-hint");
+const passcodeDots = Array.from(document.querySelectorAll("#passcode-dots span"));
+const passcodeError = document.getElementById("passcode-error");
+const passcodeKeys = Array.from(document.querySelectorAll(".passcode-keypad button"));
 const toastEl = document.getElementById("toast");
 
-introHeading.textContent = CONFIG.introHeading;
-letterTitle.textContent = CONFIG.letterTitle;
-bgMusic.src = CONFIG.musicSrc || "";
-
-const startPalIdx = Math.max(0, PALETTE_ORDER.indexOf(CONFIG.defaultPalette));
+let startPalIdx = Math.max(0, PALETTE_ORDER.indexOf(ACTIVE_CONFIG.defaultPalette));
 let dominantPalette = PALETTE_ORDER[startPalIdx];
 document.documentElement.dataset.theme = dominantPalette;
 
@@ -71,6 +73,14 @@ function triggerFlash() {
     void impactFlash.offsetWidth;
     impactFlash.classList.add("flash");
 }
+
+function applyConfigToDOM() {
+    introHeading.textContent = ACTIVE_CONFIG.introHeading || "Merry Christmas";
+    letterTitle.textContent = ACTIVE_CONFIG.letterTitle || "MERRY CHRISTMAS";
+    bgMusic.src = ACTIVE_CONFIG.musicSrc || "assets/audio/last-christmas.mp3";
+    document.title = `${ACTIVE_CONFIG.introHeading || "Merry Christmas"} 🎄`;
+}
+applyConfigToDOM();
 
 // ==========================================
 // THREE.JS SETUP
@@ -92,15 +102,12 @@ camera.position.set(0, BASE_CAM_Y, 25.0);
 const worldGroup = new THREE.Group();
 scene.add(worldGroup);
 
-// Modular subsystems
 const { shapes, mainDelay, mainPhase } = createAllShapes();
-rebuildTextShape(shapes, (CONFIG.morphTexts && CONFIG.morphTexts[0]) || "Giáng Sinh an lành ✨");
+rebuildTextShape(shapes, (ACTIVE_CONFIG.morphTexts && ACTIVE_CONFIG.morphTexts[0]) || "Giáng Sinh an lành ✨");
 
 const effects = new EffectsController(scene);
-// Photos mounted directly on scene (outside worldGroup rotation) so wing lanes NEVER cross the center!
 const photoGallery = new PhotoSnowGallery(scene);
 
-// GPU particle buffers
 const mainPos = new Float32Array(shapes.tree.pos);
 const mainCol = new Float32Array(shapes.tree.colors[dominantPalette]);
 const mainNorm = new Float32Array(shapes.tree.norm);
@@ -135,7 +142,8 @@ worldGroup.add(mainPoints);
 // ==========================================
 // SCENE STATE (Default: Manual "⏸ Tự chọn")
 // ==========================================
-let currentScene = "tree"; // "tree" | "meteor" | "letter" | "starburst" | "text" | "heart"
+let currentScene = "tree";
+let isUnlocked = true;
 let autoMode = false;
 let autoTimer = 0;
 let meteorElapsed = 0;
@@ -165,12 +173,6 @@ function updateAutoButtonUI() {
     btnAuto.textContent = autoMode ? "▶ Auto" : "⏸ Tự chọn";
 }
 
-function updatePhotoButtonsUI() {
-    const count = photoGallery.count;
-    btnUpload.textContent = count > 0 ? `📷 ${count} ảnh` : "📷 Thêm ảnh";
-    btnClearPhotos.classList.toggle("hidden", count === 0);
-}
-
 function getResponsiveCamZ(sceneKey) {
     const aspect = Math.max(0.35, window.innerWidth / Math.max(1, window.innerHeight));
     let baseZ = 25.0, reqHalfW = 6.6;
@@ -181,7 +183,7 @@ function getResponsiveCamZ(sceneKey) {
     else if (sceneKey === "heart") { baseZ = 22.8; reqHalfW = 6.6; }
     if (aspect >= 0.9) return baseZ;
     const halfTanY = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
-    return Math.min(48, Math.max(baseZ, reqHalfW / (halfTanY * Math.max(0.38, aspect) * 0.92)));
+    return Math.min(52, Math.max(baseZ, reqHalfW / (halfTanY * Math.max(0.38, aspect) * 0.92)));
 }
 
 function setShapeTargets(shapeObj) {
@@ -254,7 +256,7 @@ function closePhotoZoom() {
 
 function startIntroSubtitles() {
     clearInterval(introSubTimer);
-    const list = CONFIG.introSubtitles && CONFIG.introSubtitles.length ? CONFIG.introSubtitles : ["Giáng Sinh an lành nhé!"];
+    const list = ACTIVE_CONFIG.introSubtitles && ACTIVE_CONFIG.introSubtitles.length ? ACTIVE_CONFIG.introSubtitles : ["Giáng Sinh an lành nhé!"];
     introSubIndex = 0;
     introSubtitle.textContent = list[0];
     introSubtitle.classList.remove("fading");
@@ -298,12 +300,13 @@ function triggerCardToStarburst({ fromAuto = true } = {}) {
 }
 
 function advanceManualStep() {
+    if (!isUnlocked) return;
     if (currentScene === "tree") enterScene("meteor", { fromAuto: false });
     else if (currentScene === "meteor") return;
     else if (currentScene === "letter") triggerCardToStarburst({ fromAuto: false });
     else if (currentScene === "starburst") { textIndex = 0; enterScene("text", { fromAuto: false }); }
     else if (currentScene === "text") {
-        const texts = CONFIG.morphTexts || ["Giáng Sinh an lành ✨"];
+        const texts = ACTIVE_CONFIG.morphTexts || ["Giáng Sinh an lành ✨"];
         if (textIndex < texts.length - 1) enterScene("text", { fromAuto: false, advanceText: true });
         else enterScene("heart", { fromAuto: false });
     } else if (currentScene === "heart") enterScene("tree", { fromAuto: false, replayBuild: true });
@@ -313,7 +316,7 @@ function enterScene(nextScene, { fromAuto = false, advanceText = false, replayBu
     if (!fromAuto) clearTimeout(autoTimer);
     currentScene = nextScene;
 
-    introOverlay.classList.toggle("visible", nextScene === "tree");
+    introOverlay.classList.toggle("visible", nextScene === "tree" && isUnlocked);
     if (nextScene !== "letter") {
         letterBackdrop.classList.add("hidden");
         letterModal.classList.remove("bursting-out");
@@ -360,7 +363,7 @@ function enterScene(nextScene, { fromAuto = false, advanceText = false, replayBu
         setShapeTargets(shapes.starburst);
         targetCamZ = getResponsiveCamZ("letter");
         letterBackdrop.classList.remove("hidden");
-        startTypewriter(CONFIG.letterMessage || "");
+        startTypewriter(ACTIVE_CONFIG.letterMessage || "");
     } else if (nextScene === "starburst") {
         buildTime = 10.0; buildActive = false;
         targetLighting = 0.35;
@@ -370,7 +373,7 @@ function enterScene(nextScene, { fromAuto = false, advanceText = false, replayBu
         blastVel.fill(0);
         buildTime = 10.0; buildActive = false;
         targetLighting = 0.24;
-        const texts = CONFIG.morphTexts && CONFIG.morphTexts.length ? CONFIG.morphTexts : ["Giáng Sinh an lành ✨"];
+        const texts = ACTIVE_CONFIG.morphTexts && ACTIVE_CONFIG.morphTexts.length ? ACTIVE_CONFIG.morphTexts : ["Giáng Sinh an lành ✨"];
         if (advanceText) textIndex = (textIndex + 1) % texts.length;
         rebuildTextShape(shapes, texts[textIndex]);
         setShapeTargets(shapes.text);
@@ -386,48 +389,52 @@ function enterScene(nextScene, { fromAuto = false, advanceText = false, replayBu
         effects.spawnFirework(0, 7.2, -6, fwCols);
     }
 
-    if (autoMode && nextScene !== "meteor") scheduleNextAuto();
+    if (autoMode && nextScene !== "meteor" && isUnlocked) scheduleNextAuto();
 }
 
 function scheduleNextAuto() {
     clearTimeout(autoTimer);
-    const dur = CONFIG.autoDurations || { tree: 9000, meteor: 2400, letter: 9500, starburst: 3000, textEach: 3200, heart: 9000 };
+    const dur = ACTIVE_CONFIG.autoDurations || { tree: 9000, meteor: 2400, letter: 9500, starburst: 3000, textEach: 3200, heart: 9000 };
     if (currentScene === "tree") autoTimer = setTimeout(() => enterScene("meteor", { fromAuto: true }), dur.tree);
     else if (currentScene === "letter") autoTimer = setTimeout(() => triggerCardToStarburst({ fromAuto: true }), dur.letter);
     else if (currentScene === "starburst") { textIndex = 0; autoTimer = setTimeout(() => enterScene("text", { fromAuto: true }), dur.starburst); }
     else if (currentScene === "text") {
-        const texts = CONFIG.morphTexts || ["Giáng Sinh an lành ✨"];
+        const texts = ACTIVE_CONFIG.morphTexts || ["Giáng Sinh an lành ✨"];
         if (textIndex < texts.length - 1) autoTimer = setTimeout(() => enterScene("text", { fromAuto: true, advanceText: true }), dur.textEach);
         else autoTimer = setTimeout(() => enterScene("heart", { fromAuto: true }), dur.textEach);
     } else if (currentScene === "heart") autoTimer = setTimeout(() => enterScene("tree", { fromAuto: true, replayBuild: true }), dur.heart);
 }
 
 // ==========================================
-// UI & INPUT EVENTS
+// MUSIC NOTE BUTTON (SVG icon with animated state)
 // ==========================================
 let musicPlaying = false;
+function setMusicUI(playing) {
+    musicPlaying = playing;
+    btnMusic.classList.toggle("playing", playing);
+    btnMusic.setAttribute("aria-pressed", playing ? "true" : "false");
+}
+
 async function tryPlayMusic(silent = false) {
-    if (!CONFIG.musicSrc) return;
+    if (!ACTIVE_CONFIG.musicSrc) return;
     try {
         await bgMusic.play();
-        musicPlaying = true;
-        btnMusic.textContent = "🔊";
+        setMusicUI(true);
     } catch {
-        musicPlaying = false;
-        btnMusic.textContent = "🔇";
-        if (!silent) showToast("Nhấn biểu tượng loa 🔊 để bật nhạc.");
+        setMusicUI(false);
+        if (!silent) showToast("Chạm biểu tượng nốt nhạc ♪ để bật nhạc.");
     }
 }
 
 btnMusic.addEventListener("click", (e) => {
     e.stopPropagation();
-    if (musicPlaying) { bgMusic.pause(); musicPlaying = false; btnMusic.textContent = "🔇"; }
+    if (musicPlaying) { bgMusic.pause(); setMusicUI(false); }
     else tryPlayMusic(false);
 });
 
 let firstTouch = false;
 window.addEventListener("pointerdown", () => {
-    if (!firstTouch) { firstTouch = true; if (!musicPlaying) tryPlayMusic(true); }
+    if (!firstTouch && isUnlocked) { firstTouch = true; if (!musicPlaying) tryPlayMusic(true); }
 }, { passive: true });
 
 btnAuto.addEventListener("click", (e) => {
@@ -435,50 +442,90 @@ btnAuto.addEventListener("click", (e) => {
     autoMode = !autoMode;
     updateAutoButtonUI();
     if (autoMode) {
-        if (currentScene !== "meteor") scheduleNextAuto();
+        if (currentScene !== "meteor" && isUnlocked) scheduleNextAuto();
         showToast("Đã bật Auto tự chạy", 1800);
     } else {
         clearTimeout(autoTimer);
-        showToast("Tự chọn · Chạm/nhấn màn hình để qua cảnh", 2400);
+        showToast("Tự chọn · Chạm màn hình để qua cảnh", 2200);
     }
 });
 
 btnCloseLetter.addEventListener("click", () => triggerCardToStarburst({ fromAuto: autoMode }));
-
-btnUpload.addEventListener("click", () => photoInput.click());
-photoInput.addEventListener("change", async (e) => {
-    const added = await photoGallery.addFiles(e.target.files);
-    if (added > 0) {
-        updatePhotoButtonsUI();
-        showToast(`Đã thêm ${added} ảnh Polaroid ✨`, 2200);
-    }
-    photoInput.value = "";
-});
-
-btnClearPhotos.addEventListener("click", () => {
-    closePhotoZoom();
-    photoGallery.clear();
-    updatePhotoButtonsUI();
-    showToast("Đã xóa hết ảnh.");
-});
-
 btnCloseZoom.addEventListener("click", closePhotoZoom);
 photoZoomOverlay.addEventListener("click", (e) => { if (e.target === photoZoomOverlay) closePhotoZoom(); });
 
-let isDragging = false, dragMoved = false, downX = 0, downY = 0;
-container.addEventListener("pointerdown", (e) => { isDragging = true; dragMoved = false; downX = e.clientX; downY = e.clientY; });
-window.addEventListener("pointermove", (e) => {
-    if (!isDragging) return;
-    const dx = e.clientX - downX, dy = e.clientY - downY;
-    if (Math.abs(dx) > 5 || Math.abs(dy) > 5) dragMoved = true;
-    downX = e.clientX; downY = e.clientY;
-    userRotY += dx * 0.0065;
-    userRotX = THREE.MathUtils.clamp(userRotX + dy * 0.0045, -0.45, 0.55);
+// ==========================================
+// MULTI-TOUCH PINCH-TO-ZOOM (Mobile) + ORBIT DRAG (Mouse/Touch)
+// ==========================================
+const activePointers = new Map();
+let isDragging = false;
+let dragMoved = false;
+let wasMultiTouch = false;
+let prevPinchDist = 0;
+
+function getPinchDistance() {
+    const pts = Array.from(activePointers.values());
+    if (pts.length < 2) return 0;
+    return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+}
+
+container.addEventListener("pointerdown", (e) => {
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (container.setPointerCapture) {
+        try { container.setPointerCapture(e.pointerId); } catch {}
+    }
+
+    if (activePointers.size === 1) {
+        isDragging = true;
+        dragMoved = false;
+        wasMultiTouch = false;
+    } else if (activePointers.size >= 2) {
+        isDragging = false;
+        wasMultiTouch = true;
+        dragMoved = true;
+        prevPinchDist = getPinchDistance();
+    }
 });
-window.addEventListener("pointerup", (e) => {
-    if (!isDragging) return;
+
+container.addEventListener("pointermove", (e) => {
+    const prev = activePointers.get(e.pointerId);
+    if (!prev) return;
+
+    const dx = e.clientX - prev.x;
+    const dy = e.clientY - prev.y;
+    prev.x = e.clientX;
+    prev.y = e.clientY;
+
+    if (activePointers.size >= 2) {
+        const dist = getPinchDistance();
+        if (prevPinchDist > 0 && dist > 0) {
+            const deltaDist = dist - prevPinchDist;
+            targetCamZ = THREE.MathUtils.clamp(targetCamZ - deltaDist * 0.055, 9, 52);
+        }
+        prevPinchDist = dist;
+        return;
+    }
+
+    if (isDragging) {
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) dragMoved = true;
+        userRotY += dx * 0.0065;
+        userRotX = THREE.MathUtils.clamp(userRotX + dy * 0.0045, -0.45, 0.55);
+    }
+});
+
+function handlePointerFinish(e) {
+    if (!activePointers.has(e.pointerId)) return;
+    activePointers.delete(e.pointerId);
+
+    if (activePointers.size < 2) {
+        prevPinchDist = 0;
+    }
+    if (activePointers.size > 0) return;
+
+    const shouldTap = isDragging && !dragMoved && !wasMultiTouch;
     isDragging = false;
-    if (dragMoved) return;
+    wasMultiTouch = false;
+    if (!shouldTap || !isUnlocked) return;
 
     if (photoGallery.count > 0 && (currentScene === "tree" || currentScene === "heart")) {
         const hitIdx = photoGallery.pickAt(e.clientX, e.clientY, camera);
@@ -488,13 +535,17 @@ window.addEventListener("pointerup", (e) => {
         }
     }
     if (!autoMode) advanceManualStep();
-});
+}
+
+container.addEventListener("pointerup", handlePointerFinish);
+container.addEventListener("pointercancel", handlePointerFinish);
+
 container.addEventListener("wheel", (e) => {
-    targetCamZ = THREE.MathUtils.clamp(targetCamZ + e.deltaY * 0.012, 12, 48);
+    targetCamZ = THREE.MathUtils.clamp(targetCamZ + e.deltaY * 0.012, 9, 52);
 }, { passive: true });
 
 // ==========================================
-// HAND GESTURE AI (MediaPipe Webcam)
+// HAND GESTURE AI (High Accuracy 3D Landmarks)
 // ==========================================
 let handEnabled = false, handLoading = false;
 
@@ -511,10 +562,12 @@ const handTracker = new HandTracker({
         handEnabled = false; handLoading = false;
         btnHand.classList.remove("active", "loading");
         handHud.classList.add("hidden");
-        if (autoMode) scheduleNextAuto();
+        if (autoMode && isUnlocked) scheduleNextAuto();
     },
     onUpdate: ({ gesture, triggered, handX, handY }) => {
         highlightGestureGuide(gesture);
+        if (!isUnlocked) return;
+
         if (gesture === "OPEN_PALM") {
             userRotY += ((handX - 0.5) * 4.2 - userRotY) * 0.1;
             userRotX += ((handY - 0.5) * 1.1 - userRotX) * 0.1;
@@ -563,7 +616,7 @@ btnHand.addEventListener("click", async (e) => {
         highlightGestureGuide("NONE");
         btnHand.classList.remove("active");
         handHud.classList.add("hidden");
-        if (autoMode) scheduleNextAuto();
+        if (autoMode && isUnlocked) scheduleNextAuto();
         showToast(autoMode ? "Đã tắt camera tay · Tự động tiếp tục" : "Đã tắt camera tay", 2000);
         return;
     }
@@ -582,6 +635,62 @@ btnHand.addEventListener("click", async (e) => {
 });
 
 // ==========================================
+// 4-DIGIT PASSCODE GATE (Only for locked shared links)
+// ==========================================
+function setupPasscodeGate(expectedPin, hintText) {
+    isUnlocked = false;
+    introOverlay.classList.remove("visible");
+    passcodeGate.classList.remove("hidden");
+    if (hintText) {
+        passcodeHint.textContent = `Gợi ý: ${hintText}`;
+        passcodeHint.classList.remove("hidden");
+    }
+
+    let entered = "";
+    const refreshDots = () => {
+        passcodeDots.forEach((dot, idx) => dot.classList.toggle("filled", idx < entered.length));
+    };
+
+    const submitPin = () => {
+        if (entered === expectedPin) {
+            passcodeError.textContent = "";
+            passcodeGate.classList.add("hidden");
+            isUnlocked = true;
+            firstTouch = true;
+            tryPlayMusic(true);
+            enterScene("tree", { fromAuto: false, replayBuild: true });
+            return;
+        }
+        passcodeError.textContent = "Mật mã chưa đúng, thử lại nhé ✨";
+        passcodeCard.classList.remove("shake");
+        void passcodeCard.offsetWidth;
+        passcodeCard.classList.add("shake");
+        setTimeout(() => {
+            entered = "";
+            refreshDots();
+        }, 320);
+    };
+
+    const pressKey = (k) => {
+        if (isUnlocked) return;
+        passcodeError.textContent = "";
+        if (k === "clear") entered = "";
+        else if (k === "back") entered = entered.slice(0, -1);
+        else if (/^\d$/.test(k) && entered.length < 4) entered += k;
+        refreshDots();
+        if (entered.length === 4) setTimeout(submitPin, 120);
+    };
+
+    passcodeKeys.forEach((btn) => btn.addEventListener("click", () => pressKey(btn.dataset.key)));
+    window.addEventListener("keydown", (e) => {
+        if (isUnlocked) return;
+        if (/^\d$/.test(e.key)) pressKey(e.key);
+        else if (e.key === "Backspace") pressKey("back");
+        else if (e.key === "Escape") pressKey("clear");
+    });
+}
+
+// ==========================================
 // RENDER LOOP
 // ==========================================
 const clock = new THREE.Clock();
@@ -592,7 +701,7 @@ function animate() {
     const elapsed = clock.elapsedTime;
 
     mainUniforms.uTime.value = elapsed;
-    if (buildActive) {
+    if (buildActive && isUnlocked) {
         buildTime += dt * 1.15;
         if (buildTime >= 8.0) { buildTime = 8.0; buildActive = false; }
     }
@@ -602,7 +711,7 @@ function animate() {
     const desiredOffsetY = currentScene === "tree" ? -0.45 : 0;
     sceneOffsetY += (desiredOffsetY - sceneOffsetY) * (1 - Math.exp(-4.0 * dt));
     worldGroup.position.set(0, sceneOffsetY, 0);
-    camera.position.z += (targetCamZ - camera.position.z) * (1 - Math.exp(-3.2 * dt));
+    camera.position.z += (targetCamZ - camera.position.z) * (1 - Math.exp(-3.6 * dt));
 
     if (cameraShake > 0.002) {
         camera.position.x = (Math.random() - 0.5) * cameraShake * 1.4;
@@ -614,7 +723,6 @@ function animate() {
         camera.position.y += (BASE_CAM_Y - camera.position.y) * 0.1;
     }
 
-    // Hero Meteor Shower crashing into the tree
     if (currentScene === "meteor") {
         meteorElapsed += dt;
         meteorShowerTick += dt;
@@ -646,7 +754,6 @@ function animate() {
         }
     }
 
-    // Rotation per scene
     if (currentScene === "text") {
         const wrapped = ((worldRotY + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
         worldRotY = wrapped * 0.88;
@@ -666,8 +773,7 @@ function animate() {
         mainPoints.scale.lerp(new THREE.Vector3(1, 1, 1), 0.08);
     }
 
-    // Continuous smooth color cycling
-    const cycleSec = Math.max(4, Number(CONFIG.paletteCycleSeconds) || 10);
+    const cycleSec = Math.max(4, Number(ACTIVE_CONFIG.paletteCycleSeconds) || 10);
     const palPos = (startPalIdx + elapsed / cycleSec) % PALETTE_ORDER.length;
     const idxA = Math.floor(palPos), idxB = (idxA + 1) % PALETTE_ORDER.length;
     const blend = smoothstep(0.62, 1.0, palPos - idxA);
@@ -685,7 +791,6 @@ function animate() {
     const bufA = shapes[colorSceneKey].colors[keyA] || shapes[colorSceneKey].colors.royal;
     const bufB = shapes[colorSceneKey].colors[keyB] || bufA;
 
-    // Frame-rate independent particle morphing + radial blast physics
     const posAttr = mainGeo.getAttribute("position");
     const colAttr = mainGeo.getAttribute("aColor");
     const normAttr = mainGeo.getAttribute("aNormal");
@@ -737,15 +842,13 @@ function animate() {
     sizeAttr.needsUpdate = true; specAttr.needsUpdate = true;
     if (updateColorsNow) colAttr.needsUpdate = true;
 
-    // Natural Polaroid photos — ONLY drifting in outer wing corridors during Tree & Heart
-    photoGallery.update(dt, elapsed, photoGallery.count > 0 && (currentScene === "tree" || currentScene === "heart"), camera);
+    photoGallery.update(dt, elapsed, isUnlocked && photoGallery.count > 0 && (currentScene === "tree" || currentScene === "heart"), camera);
 
-    // Periodic fireworks & ambient shooting stars
-    if (elapsed - lastFireworkTime > (currentScene === "starburst" ? 1.8 : 4.2)) {
+    if (isUnlocked && elapsed - lastFireworkTime > (currentScene === "starburst" ? 1.8 : 4.2)) {
         lastFireworkTime = elapsed;
         effects.spawnFirework((Math.random() - 0.5) * 20, 4.8 + Math.random() * 5.2, -7 - Math.random() * 8, PALETTES[dominantPalette].fwColors);
     }
-    if (currentScene !== "meteor" && elapsed - lastStarTime > (currentScene === "starburst" ? 1.2 : 4.5)) {
+    if (isUnlocked && currentScene !== "meteor" && elapsed - lastStarTime > (currentScene === "starburst" ? 1.2 : 4.5)) {
         lastStarTime = elapsed;
         effects.spawnShootingStar(PALETTES[dominantPalette].accentHex, false);
     }
@@ -768,13 +871,48 @@ window.addEventListener("resize", () => {
         clearTimeout(resizeTextTimer);
         resizeTextTimer = setTimeout(() => {
             if (currentScene !== "text") return;
-            rebuildTextShape(shapes, (CONFIG.morphTexts && CONFIG.morphTexts[textIndex]) || "Giáng Sinh an lành ✨");
+            rebuildTextShape(shapes, (ACTIVE_CONFIG.morphTexts && ACTIVE_CONFIG.morphTexts[textIndex]) || "Giáng Sinh an lành ✨");
             setShapeTargets(shapes.text);
         }, 120);
     }
 });
 
-// Start in manual mode ("⏸ Tự chọn") with centered 6-wave Christmas tree assembly
-updateAutoButtonUI();
-enterScene("tree", { fromAuto: false, replayBuild: true });
-animate();
+// ==========================================
+// BOOTSTRAP (Check shared #d=... link; default stays owner's config with NO lock)
+// ==========================================
+async function init() {
+    updateAutoButtonUI();
+    const shared = await readSharePayloadFromUrl();
+
+    if (shared) {
+        if (shared.t) ACTIVE_CONFIG.introHeading = String(shared.t);
+        if (Array.isArray(shared.s) && shared.s.length) ACTIVE_CONFIG.introSubtitles = shared.s.map(String);
+        if (shared.lt) ACTIVE_CONFIG.letterTitle = String(shared.lt);
+        if (shared.l) ACTIVE_CONFIG.letterMessage = String(shared.l);
+        if (Array.isArray(shared.w) && shared.w.length) ACTIVE_CONFIG.morphTexts = shared.w.map(String);
+        if (shared.m) ACTIVE_CONFIG.musicSrc = String(shared.m);
+        if (shared.pl && PALETTES[shared.pl]) {
+            ACTIVE_CONFIG.defaultPalette = shared.pl;
+            startPalIdx = PALETTE_ORDER.indexOf(shared.pl);
+            dominantPalette = shared.pl;
+            document.documentElement.dataset.theme = dominantPalette;
+        }
+        applyConfigToDOM();
+        rebuildTextShape(shapes, (ACTIVE_CONFIG.morphTexts && ACTIVE_CONFIG.morphTexts[0]) || "Giáng Sinh an lành ✨");
+
+        if (Array.isArray(shared.ph) && shared.ph.length) {
+            await photoGallery.addPhotoSources(shared.ph);
+        }
+
+        if (shared.p && /^\d{4}$/.test(String(shared.p))) {
+            setupPasscodeGate(String(shared.p), shared.h ? String(shared.h) : "");
+            animate();
+            return;
+        }
+    }
+
+    enterScene("tree", { fromAuto: false, replayBuild: true });
+    animate();
+}
+
+init();

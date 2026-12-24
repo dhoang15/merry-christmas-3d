@@ -13,19 +13,27 @@
     <!-- Subtle impact flash overlay (meteor hitting tree & card bursting into stars) -->
     <div id="impact-flash" aria-hidden="true"></div>
 
-    <!-- Minimal top-right controls ONLY -->
-    <div id="top-right-controls" class="hud-bar">
+    <!-- Subtle top-left Auto / Manual toggle -->
+    <div id="top-left-auto" class="hud-left">
         <button id="btn-auto" class="pill-btn" type="button" title="Bật/tắt tự chạy (chạm màn hình để tự chuyển cảnh)">⏸ Tự chọn</button>
-        <input id="photo-input" type="file" accept="image/*" multiple hidden />
-        <button id="btn-upload" class="pill-btn compact-upload" type="button" title="Tự thêm ảnh của bạn">📷 Thêm ảnh</button>
-        <button id="btn-clear-photos" class="circle-icon-btn hidden" type="button" title="Xóa hết ảnh đã thêm" aria-label="Xóa ảnh">✕</button>
+    </div>
+
+    <!-- Top-right: ONLY 2 clean circular buttons (Camera Hand Control + Music Note) -->
+    <div id="top-right-controls" class="hud-bar">
         <button id="btn-hand" class="circle-icon-btn hand-toggle" type="button" title="Bật/tắt camera điều khiển bằng tay" aria-label="Điều khiển bằng tay">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M23 7l-7 5 7 5V7z"></path>
                 <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
             </svg>
         </button>
-        <button id="btn-music" class="circle-icon-btn" type="button" title="Bật/tắt nhạc nền" aria-label="Bật hoặc tắt nhạc nền">🔇</button>
+        <button id="btn-music" class="circle-icon-btn music-btn" type="button" title="Bật/tắt nhạc nền" aria-label="Bật hoặc tắt nhạc nền">
+            <svg class="note-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 18V5l12-2v13"></path>
+                <circle cx="6" cy="18" r="3"></circle>
+                <circle cx="18" cy="16" r="3"></circle>
+                <line class="slash" x1="3" y1="3" x2="21" y2="21"></line>
+            </svg>
+        </button>
     </div>
 
     <!-- Centered Merry Christmas title (Tree scene — fixed center across desktop & mobile) -->
@@ -46,12 +54,40 @@
         </div>
     </div>
 
-    <!-- Natural Polaroid photo zoom overlay (only for Tree & Heart scenes when user uploads photos) -->
+    <!-- Natural Polaroid photo zoom overlay (only for Tree & Heart scenes when photos are present) -->
     <div id="photo-zoom-overlay" class="hidden" role="dialog" aria-modal="true" aria-label="Xem ảnh Polaroid">
         <div class="photo-zoom-card">
             <button id="btn-close-zoom" class="modal-close-btn" type="button" title="Đóng ảnh" aria-label="Đóng ảnh">✕</button>
             <img id="photo-zoom-img" src="" alt="Ảnh kỷ niệm" />
             <div id="photo-zoom-caption"></div>
+        </div>
+    </div>
+
+    <!-- Romantic 4-digit Passcode Gate (hidden by default; shown ONLY on locked shared links) -->
+    <div id="passcode-gate" class="hidden" role="dialog" aria-modal="true" aria-labelledby="passcode-title">
+        <div class="passcode-card">
+            <div class="passcode-lock-icon" aria-hidden="true">🔒</div>
+            <h2 id="passcode-title">Món quà bí mật</h2>
+            <p id="passcode-subtitle">Nhập mật mã 4 số để mở thiệp Giáng Sinh</p>
+            <p id="passcode-hint" class="hidden"></p>
+            <div id="passcode-dots" class="passcode-dots" aria-label="Tiến độ nhập mật mã">
+                <span></span><span></span><span></span><span></span>
+            </div>
+            <p id="passcode-error" class="passcode-error" aria-live="polite"></p>
+            <div class="passcode-keypad" role="group" aria-label="Bàn phím số">
+                <button type="button" data-key="1">1</button>
+                <button type="button" data-key="2">2</button>
+                <button type="button" data-key="3">3</button>
+                <button type="button" data-key="4">4</button>
+                <button type="button" data-key="5">5</button>
+                <button type="button" data-key="6">6</button>
+                <button type="button" data-key="7">7</button>
+                <button type="button" data-key="8">8</button>
+                <button type="button" data-key="9">9</button>
+                <button type="button" data-key="clear" class="key-fn" aria-label="Xóa hết">C</button>
+                <button type="button" data-key="0">0</button>
+                <button type="button" data-key="back" class="key-fn" aria-label="Xóa 1 số">⌫</button>
+            </div>
         </div>
     </div>
 

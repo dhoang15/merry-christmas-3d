@@ -89,7 +89,14 @@ html, body {
     100% { opacity: 0; transform: scale(1.38); }
 }
 
-/* Minimal Top-Right Controls */
+/* Subtle Top-Left Auto Toggle & Top-Right 2-Button Bar */
+.hud-left {
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    z-index: 32;
+}
+
 .hud-bar {
     position: fixed;
     top: 14px;
@@ -97,7 +104,32 @@ html, body {
     z-index: 32;
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
+}
+
+.music-btn .slash {
+    opacity: 0.92;
+    transition: opacity 0.25s ease;
+}
+
+.music-btn.playing {
+    background: var(--accent-bg);
+    border-color: var(--accent-border);
+    color: var(--accent-soft);
+    box-shadow: 0 0 14px var(--accent-glow);
+}
+
+.music-btn.playing .slash {
+    opacity: 0;
+}
+
+.music-btn.playing .note-icon {
+    animation: noteBounce 1.25s ease-in-out infinite;
+}
+
+@keyframes noteBounce {
+    0%, 100% { transform: rotate(-6deg) scale(1); }
+    50% { transform: rotate(8deg) scale(1.08); }
 }
 
 .pill-btn {
@@ -475,6 +507,134 @@ html, body {
     box-shadow: inset 0 0 0 1px var(--accent-border);
 }
 
+/* Romantic 4-Digit Passcode Lock Gate */
+#passcode-gate {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: radial-gradient(circle at 50% 30%, rgba(56, 22, 42, 0.92), rgba(6, 5, 12, 0.97));
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+}
+
+.passcode-card {
+    width: min(92vw, 340px);
+    padding: 28px 22px 24px;
+    border-radius: 22px;
+    background: rgba(20, 14, 24, 0.82);
+    border: 1px solid rgba(255, 198, 227, 0.42);
+    box-shadow:
+        0 24px 70px rgba(0, 0, 0, 0.72),
+        0 0 42px rgba(255, 142, 199, 0.22);
+    text-align: center;
+}
+
+.passcode-card.shake {
+    animation: cardShake 0.42s ease;
+}
+
+.passcode-lock-icon {
+    font-size: 28px;
+    margin-bottom: 6px;
+}
+
+#passcode-title {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 1.5rem;
+    color: #fff;
+    text-shadow: 0 0 18px rgba(255, 142, 199, 0.6);
+    margin-bottom: 6px;
+}
+
+#passcode-subtitle {
+    font-size: 12.5px;
+    color: rgba(255, 232, 243, 0.84);
+}
+
+#passcode-hint {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #fde68a;
+    font-style: italic;
+}
+
+.passcode-dots {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    margin: 18px 0 8px;
+}
+
+.passcode-dots span {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1.8px solid rgba(255, 198, 227, 0.68);
+    background: transparent;
+    transition: all 0.18s ease;
+}
+
+.passcode-dots span.filled {
+    background: #ff8ec7;
+    border-color: #fff;
+    box-shadow: 0 0 12px rgba(255, 142, 199, 0.85);
+    transform: scale(1.12);
+}
+
+.passcode-error {
+    min-height: 18px;
+    font-size: 12px;
+    color: #fda4af;
+    margin-bottom: 12px;
+}
+
+.passcode-keypad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+}
+
+.passcode-keypad button {
+    appearance: none;
+    height: 50px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    font-size: 19px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.passcode-keypad button:hover {
+    background: rgba(255, 142, 199, 0.24);
+    border-color: rgba(255, 198, 227, 0.65);
+}
+
+.passcode-keypad button:active {
+    transform: scale(0.94);
+    background: rgba(255, 142, 199, 0.36);
+}
+
+.passcode-keypad button.key-fn {
+    font-size: 15px;
+    color: rgba(255, 232, 243, 0.85);
+}
+
+@keyframes cardShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-10px); }
+    40% { transform: translateX(9px); }
+    60% { transform: translateX(-6px); }
+    80% { transform: translateX(5px); }
+}
+
 /* Subtle Toast */
 #toast {
     position: fixed;
@@ -539,6 +699,11 @@ html, body {
 }
 
 @media (max-width: 640px) {
+    .hud-left {
+        top: 10px;
+        left: 10px;
+    }
+
     .hud-bar {
         top: 10px;
         right: 10px;
