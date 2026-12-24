@@ -29,26 +29,14 @@
 Mọi ước mơ đều trở thành hiện thực ✨</textarea>
             </section>
 
-            <!-- Passcode Toggle -->
+            <!-- Passcode (để trống = vào thẳng, nhập 4 số = khóa) -->
             <section class="field-card">
-                <div class="switch-row">
-                    <div>
-                        <div class="field-label inline">🔒 Khóa mật mã 4 số</div>
-                        <p class="field-hint">Bật thì người mở phải nhập đúng mật mã; tắt thì vào thẳng.</p>
-                    </div>
-                    <label class="toggle-switch" aria-label="Bật hoặc tắt mật mã 4 số">
-                        <input id="toggle-passcode" type="checkbox" />
-                        <span class="toggle-slider"></span>
-                    </label>
-                </div>
+                <label class="field-label" for="input-passcode">🔒 Mật mã (4 số)</label>
+                <p class="field-hint">Nhập 4 số thì người mở phải gõ đúng mới xem được · Để trống thì vào thẳng.</p>
+                <input id="input-passcode" class="text-input code-input" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Ví dụ: 2512" autocomplete="off" />
 
-                <div id="passcode-fields" class="passcode-fields hidden">
-                    <label class="field-label mt" for="input-passcode">Mật mã (4 chữ số)</label>
-                    <input id="input-passcode" class="text-input code-input" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Ví dụ: 2512" />
-
-                    <label class="field-label mt" for="input-hint">Gợi ý mật mã (tùy chọn)</label>
-                    <input id="input-hint" class="text-input" type="text" maxlength="60" placeholder="Ví dụ: Ngày Giáng Sinh / Ngày sinh nhật" />
-                </div>
+                <label class="field-label mt" for="input-hint">Gợi ý mật mã (tùy chọn)</label>
+                <input id="input-hint" class="text-input" type="text" maxlength="60" placeholder="Ví dụ: Ngày Giáng Sinh / Ngày sinh nhật" />
             </section>
 
             <!-- Card Wish Message -->
@@ -71,8 +59,8 @@ Một năm mới đầy may mắn</textarea>
 
             <!-- Photos (Optional) -->
             <section class="field-card">
-                <div class="field-label">Ảnh kỷ niệm (Polaroid trôi 2 bên cánh)</div>
-                <p class="field-hint">Tùy chọn · Tự nén gọn để đính kèm vào link chia sẻ (khuyên dùng 1–4 ảnh).</p>
+                <div class="field-label">Ảnh kỷ niệm (treo lên cây thông 🎄)</div>
+                <p id="photo-hint" class="field-hint">Tùy chọn · Tối đa 8 ảnh. Ảnh từ máy được nén và nhúng vào link; nếu link dài, QR sẽ dùng bản rút gọn không kèm ảnh.</p>
                 <input id="input-photos" type="file" accept="image/*" multiple hidden />
                 <button id="btn-pick-photos" class="btn-upload" type="button">📷 Upload ảnh từ máy</button>
                 <div id="photo-preview-list" class="photo-preview-list"></div>
@@ -87,10 +75,13 @@ Một năm mới đầy may mắn</textarea>
                 <select id="select-music" class="select-input">
                     <option value="random">🎲 Ngẫu nhiên (tự đổi bài Giáng Sinh)</option>
                     <!-- Các bài trong playlist được thêm tự động từ src/js/playlist.js -->
-                    <option value="custom">Link nhạc MP3 tùy chỉnh...</option>
+                    <option value="custom">Link MP3 hoặc video YouTube...</option>
                 </select>
                 <audio id="music-preview" class="music-preview" controls preload="none"></audio>
-                <input id="input-custom-music" class="text-input mt hidden" type="url" placeholder="https://.../nhac-giang-sinh.mp3" />
+                <label id="custom-music-label" class="field-label mt hidden" for="input-custom-music">Link nhạc tùy chỉnh</label>
+                <input id="input-custom-music" class="text-input mt hidden" type="url" placeholder="https://youtu.be/... hoặc link MP3 trực tiếp" />
+                <p id="custom-music-hint" class="field-hint hidden"></p>
+                <a id="youtube-music-preview" class="youtube-music-preview hidden" target="_blank" rel="noopener noreferrer">Mở video YouTube ở tab mới</a>
             </section>
 
             <!-- Generate Button -->
@@ -124,7 +115,7 @@ Một năm mới đầy may mắn</textarea>
                 <button class="qr-style-btn" type="button" data-style="letter">💌 Lá thư</button>
             </div>
             <div class="qr-canvas-wrap">
-                <canvas id="qr-card-canvas" width="900" height="1180"></canvas>
+                <canvas id="qr-card-canvas" width="900" height="990"></canvas>
             </div>
             <p id="qr-note" class="qr-note hidden"></p>
             <button id="btn-download-qr" class="btn-primary compact" type="button">⬇️ Tải ảnh thiệp QR (.png)</button>

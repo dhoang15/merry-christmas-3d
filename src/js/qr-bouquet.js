@@ -1,5 +1,5 @@
 // ==========================================
-// THIỆP QR "BÓ HOA GIÁNG SINH" (900×1060 PNG)
+// THIỆP QR "BÓ HOA GIÁNG SINH" (900×990 PNG)
 // Mã QR xoay hình thoi nằm giữa bó hồng + trạng nguyên + cành thông, nơ hồng phía dưới
 // ==========================================
 
@@ -174,7 +174,7 @@ function drawSnowflake(ctx, x, y, r, alpha) {
 export function drawQrBouquetCard(canvas, url, title, locked) {
     if (typeof window.qrcode !== "function") return false;
     canvas.width = 900;
-    canvas.height = 1060;
+    canvas.height = 990;
     const W = canvas.width, H = canvas.height;
     const ctx = canvas.getContext("2d");
     const R = rand(1225);
@@ -224,11 +224,11 @@ export function drawQrBouquetCard(canvas, url, title, locked) {
     drawBauble(ctx, 600, 90, 16, "#d7263d");
 
     // 5. Diamond QR in the center
-    const qr = window.qrcode(0, "M");
+    const qr = window.qrcode(0, "L");
     qr.addData(url);
     qr.make();
     const n = qr.getModuleCount();
-    const qs = 300, pad = 26;
+    const qs = 320, pad = 24;
     const cell = qs / n;
     ctx.save();
     ctx.translate(cx, cy);
@@ -280,15 +280,5 @@ export function drawQrBouquetCard(canvas, url, title, locked) {
     ctx.ellipse(cx, by - 4, 22, 20, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 8. Texts
-    ctx.save();
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#b3264a";
-    ctx.font = "italic 700 46px Georgia, 'Times New Roman', serif";
-    ctx.fillText(String(title || "Merry Christmas").slice(0, 26), cx, 990, W - 120);
-    ctx.fillStyle = "#9a5a6c";
-    ctx.font = "500 21px 'Segoe UI', sans-serif";
-    ctx.fillText(locked ? "🔒 Quét mã · nhập mật mã 4 số để mở quà 🎁" : "Quét mã để mở món quà Giáng Sinh dành cho bạn 🎁", cx, 1026);
-    ctx.restore();
     return true;
 }

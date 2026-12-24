@@ -1,6 +1,9 @@
 import { encodeSharePayload } from "./share-codec.js";
-import { PLAYLIST, RANDOM_MUSIC, resolveMusicSrc } from "./playlist.js";
+import { getYouTubeVideoId, isYouTubeLink, normalizeMusicSource, PLAYLIST, resolveMusicSrc } from "./playlist.js";
 import { drawQrBouquetCard as paintBouquet } from "./qr-bouquet.js";
+import { hasImageHost, resizeImageFile, uploadToImageHost } from "./image-host.js";
+
+const QR_MAX_URL = 1600; // giữ QR thưa, điện thoại quét nhạy
 
 function drawQrBouquetCard(url, title, locked) {
     const ok = paintBouquet(qrCanvas, url, title, locked);
@@ -16,8 +19,6 @@ function drawQrBouquetCard(url, title, locked) {
 const form = document.getElementById("creator-form");
 const inputTitle = document.getElementById("input-title");
 const inputSubtitles = document.getElementById("input-subtitles");
-const togglePasscode = document.getElementById("toggle-passcode");
-const passcodeFields = document.getElementById("passcode-fields");
 const inputPasscode = document.getElementById("input-passcode");
 const inputHint = document.getElementById("input-hint");
 const inputLetterTitle = document.getElementById("input-letter-title");
@@ -30,6 +31,9 @@ const photoPreviewList = document.getElementById("photo-preview-list");
 const inputPhotoUrls = document.getElementById("input-photo-urls");
 const selectMusic = document.getElementById("select-music");
 const inputCustomMusic = document.getElementById("input-custom-music");
+const customMusicLabel = document.getElementById("custom-music-label");
+const customMusicHint = document.getElementById("custom-music-hint");
+const youtubeMusicPreview = document.getElementById("youtube-music-preview");
 const resultPanel = document.getElementById("result-panel");
 const outputLink = document.getElementById("output-link");
 const linkSizeWarn = document.getElementById("link-size-warn");
@@ -63,12 +67,7 @@ function updateCounter() {
 inputLetter.addEventListener("input", updateCounter);
 updateCounter();
 
-// Passcode toggle
-togglePasscode.addEventListener("change", () => {
-    passcodeFields.classList.toggle("hidden", !togglePasscode.checked);
-    if (togglePasscode.checked) inputPasscode.focus();
-});
-
+// Passcode: chỉ cho nhập số
 inputPasscode.addEventListener("input", () => {
     inputPasscode.value = inputPasscode.value.replace(/\D/g, "").slice(0, 4);
 });
@@ -82,42 +81,68 @@ PLAYLIST.forEach((t) => {
     opt.textContent = `♪ ${t.title}`;
     selectMusic.insertBefore(opt, customOpt);
 });
-selectMusic.value = RANDOM_MUSIC;
-selectMusic.addEventListener("change", () => {
-    inputCustomMusic.classList.toggle("hidden", selectMusic.value !== "custom");
-    if (selectMusic.value !== "custom") {
-        musicPreview.src = resolveMusicSrc(selectMusic.value);
-    }
-});
-musicPreview.src = resolveMusicSrc(RANDOM_MUSIC);
+selectMusic.value = "last-christmas";
+musicPreview.src = resolveMusicSrc("last-christmas");
 
-// Compress local image to lightweight WebP/JPEG dataURL so it fits inside share links
-function compressImage(file, maxEdge = 240, quality = 0.62) {
-    return new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-            const img = new Image();
-            img.onload = () => {
-                const ratio = Math.min(1, maxEdge / Math.max(img.width, img.height));
-                const w = Math.max(1, Math.round(img.width * ratio));
-                const h = Math.max(1, Math.round(img.height * ratio));
-                const c = document.createElement("canvas");
-                c.width = w;
-                c.height = h;
-                const ctx = c.getContext("2d");
-                ctx.drawImage(img, 0, 0, w, h);
-                let url = c.toDataURL("image/webp", quality);
-                if (!url.startsWith("data:image/webp")) {
-                    url = c.toDataURL("image/jpeg", quality);
-                }
-                resolve({ dataUrl: url, name: file.name.replace(/\.[^.]+$/, "") || "Noel" });
-            };
-            img.onerror = () => resolve(null);
-            img.src = reader.result;
-        };
-        reader.onerror = () => resolve(null);
-        reader.readAsDataURL(file);
-    });
+function clearMusicPreview() {
+    musicPreview.pause();
+    musicPreview.removeAttribute("src");
+    musicPreview.load();
+}
+
+function updateCustomMusicPreview() {
+    const value = inputCustomMusic.value.trim();
+    const videoId = getYouTubeVideoId(value);
+    youtubeMusicPreview.removeAttribute("href");
+    youtubeMusicPreview.classList.add("hidden");
+    musicPreview.classList.remove("hidden");
+    customMusicHint.classList.remove("hidden");
+
+    if (videoId) {
+        musicPreview.src = resolveMusicSrc("last-christmas");
+        youtubeMusicPreview.href = `https://www.youtube.com/watch?v=${videoId}`;
+        youtubeMusicPreview.classList.remove("hidden");
+        customMusicHint.textContent = "Thiệp vẫn phát Last Christmas; video YouTube sẽ mở ở tab mới.";
+    } else if (isYouTubeLink(value)) {
+        musicPreview.src = resolveMusicSrc("last-christmas");
+        customMusicHint.textContent = "Hãy dán link đến một video YouTube; link playlist chưa được hỗ trợ.";
+    } else if (value) {
+        musicPreview.src = resolveMusicSrc(value);
+        customMusicHint.textContent = "Với nhạc ngoài YouTube, hãy dán link trực tiếp đến file âm thanh.";
+    } else {
+        clearMusicPreview();
+        customMusicHint.classList.add("hidden");
+    }
+}
+
+selectMusic.addEventListener("change", () => {
+    const isCustom = selectMusic.value === "custom";
+    inputCustomMusic.classList.toggle("hidden", !isCustom);
+    customMusicLabel.classList.toggle("hidden", !isCustom);
+    if (isCustom) {
+        updateCustomMusicPreview();
+        return;
+    }
+    customMusicHint.classList.add("hidden");
+    youtubeMusicPreview.removeAttribute("href");
+    youtubeMusicPreview.classList.add("hidden");
+    musicPreview.classList.remove("hidden");
+    musicPreview.src = resolveMusicSrc(selectMusic.value);
+});
+inputCustomMusic.addEventListener("input", updateCustomMusicPreview);
+
+// Ảnh được nén để nhúng vào link; nếu image host được cấu hình thì thử tải bản nét lên host.
+async function prepareImage(file) {
+    const dataUrl = await resizeImageFile(file, 220, 0.6);
+    if (!dataUrl) return null;
+    const item = { dataUrl, name: file.name.replace(/\.[^.]+$/, "") || "Noel", hostedUrl: "", upload: null };
+    if (hasImageHost()) {
+        item.upload = resizeImageFile(file, 1280, 0.86)
+            .then((hi) => uploadToImageHost(hi || dataUrl, item.name))
+            .then((url) => { item.hostedUrl = url; renderThumbnails(); })
+            .catch(() => { item.failed = true; renderThumbnails(); });
+    }
+    return item;
 }
 
 function renderThumbnails() {
@@ -125,6 +150,7 @@ function renderThumbnails() {
     uploadedPhotos.forEach((item, idx) => {
         const wrap = document.createElement("div");
         wrap.className = "photo-thumb";
+        if (hasImageHost() && !item.hostedUrl && !item.failed) wrap.style.opacity = "0.55";
         const img = document.createElement("img");
         img.src = item.dataUrl;
         img.alt = item.name;
@@ -143,17 +169,25 @@ function renderThumbnails() {
 
 btnPickPhotos.addEventListener("click", () => inputPhotos.click());
 inputPhotos.addEventListener("change", async (e) => {
-    const files = Array.from(e.target.files || []).slice(0, 6);
+    const files = Array.from(e.target.files || []).slice(0, 8);
     if (!files.length) return;
-    showToast("Đang nén ảnh...", 1600);
+    showToast(hasImageHost() ? "Đang tải ảnh lên..." : "Đang nén ảnh...", 1600);
+    const addedPhotos = [];
     for (const f of files) {
-        if (uploadedPhotos.length >= 6) break;
-        const res = await compressImage(f, 240, 0.62);
-        if (res) uploadedPhotos.push(res);
+        if (uploadedPhotos.length >= 8) break;
+        const res = await prepareImage(f);
+        if (res) {
+            uploadedPhotos.push(res);
+            addedPhotos.push(res);
+        }
     }
     renderThumbnails();
     inputPhotos.value = "";
-    showToast(`Đã thêm ${uploadedPhotos.length} ảnh Polaroid ✨`);
+    await Promise.all(addedPhotos.map((photo) => photo.upload).filter(Boolean));
+    const failedUploads = addedPhotos.filter((photo) => photo.failed).length;
+    showToast(failedUploads
+        ? `Đã thêm ${uploadedPhotos.length} ảnh; ${failedUploads} ảnh không tải lên host và sẽ được nhúng vào link.`
+        : `Đã thêm ${uploadedPhotos.length} ảnh 🎄`);
 });
 
 function buildBaseUrl() {
@@ -168,18 +202,26 @@ function buildPayload(includeLocalDataPhotos = true) {
     const letterTitle = inputLetterTitle.value.trim() || "MERRY CHRISTMAS";
     const letter = inputLetter.value.trim();
     const wishes = inputWishes.value.split("\n").map((s) => s.trim()).filter(Boolean);
-    const music = selectMusic.value === "custom" ? inputCustomMusic.value.trim() : selectMusic.value;
+    const musicInput = selectMusic.value === "custom" ? inputCustomMusic.value.trim() : selectMusic.value;
+    const youtubeVideoId = getYouTubeVideoId(musicInput);
+    if (isYouTubeLink(musicInput) && !youtubeVideoId) {
+        return { error: "Chỉ hỗ trợ link video YouTube, chưa hỗ trợ link playlist.", errorField: "music" };
+    }
+    const music = youtubeVideoId ? "last-christmas" : normalizeMusicSource(musicInput);
 
     const payload = { t: title };
-    if (subtitles.length) payload.s = subtitles;
-    if (letterTitle) payload.lt = letterTitle;
-    if (letter) payload.l = letter;
-    if (wishes.length) payload.w = wishes;
-    if (music) payload.m = music;
+    // Chỉ gửi những gì khác mặc định → link ngắn, QR thưa, dễ quét
+    const changed = (el) => el.value.trim() !== el.defaultValue.trim();
+    if (subtitles.length && changed(inputSubtitles)) payload.s = subtitles;
+    if (letterTitle && changed(inputLetterTitle)) payload.lt = letterTitle;
+    if (letter && changed(inputLetter)) payload.l = letter;
+    if (wishes.length && changed(inputWishes)) payload.w = wishes;
+    if (music && music !== "last-christmas") payload.m = music;
+    if (youtubeVideoId) payload.yt = youtubeVideoId;
 
-    if (togglePasscode.checked) {
-        const pin = inputPasscode.value.trim();
-        if (!/^\d{4}$/.test(pin)) return { error: "Vui lòng nhập đủ 4 chữ số cho mật mã!" };
+    const pin = inputPasscode.value.trim();
+    if (pin) {
+        if (!/^\d{4}$/.test(pin)) return { error: "Mật mã phải đủ 4 chữ số (hoặc để trống để không khóa)!", errorField: "pin" };
         payload.p = pin;
         const hint = inputHint.value.trim();
         if (hint) payload.h = hint;
@@ -187,10 +229,11 @@ function buildPayload(includeLocalDataPhotos = true) {
 
     const urlPhotos = inputPhotoUrls.value.split("\n").map((s) => s.trim()).filter((s) => /^https?:\/\//i.test(s));
     const photos = [];
-    if (includeLocalDataPhotos) {
-        uploadedPhotos.forEach((p) => photos.push({ src: p.dataUrl, name: p.name }));
-    }
-    urlPhotos.forEach((u, i) => photos.push({ src: u, name: `Memory #${i + 1}` }));
+    uploadedPhotos.forEach((p) => {
+        if (p.hostedUrl) photos.push(p.hostedUrl);
+        else if (includeLocalDataPhotos) photos.push(p.dataUrl);
+    });
+    urlPhotos.forEach((u) => photos.push(u));
     if (photos.length) payload.ph = photos;
 
     return { payload, title, locked: Boolean(payload.p) };
@@ -198,10 +241,15 @@ function buildPayload(includeLocalDataPhotos = true) {
 
 form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    const pending = uploadedPhotos.filter((p) => p.upload && !p.hostedUrl && !p.failed);
+    if (pending.length) {
+        showToast("Đang chờ tải ảnh lên xong...", 3000);
+        await Promise.all(pending.map((p) => p.upload));
+    }
     const full = buildPayload(true);
     if (full.error) {
         showToast(full.error, 2800);
-        inputPasscode.focus();
+        (full.errorField === "music" ? inputCustomMusic : inputPasscode).focus();
         return;
     }
 
@@ -211,11 +259,13 @@ form.addEventListener("submit", async (e) => {
     lastPayloadMeta = { title: full.title, locked: full.locked };
 
     // Build QR-friendly URL (omit heavy inline base64 photos only if link exceeds QR scan limit)
-    if (generatedFullUrl.length > 1500 && uploadedPhotos.length > 0) {
+    if (generatedFullUrl.length > QR_MAX_URL) {
         const light = buildPayload(false);
         const lightCode = await encodeSharePayload(light.payload);
         generatedQrUrl = `${base}#d=${lightCode}`;
-        linkSizeWarn.textContent = `Link kèm ảnh máy dài ${generatedFullUrl.length} ký tự (gửi tốt qua Messenger/Zalo). Khi tạo QR, hệ thống tự dùng bản gọn để điện thoại quét cực nhạy.`;
+        linkSizeWarn.textContent = hasImageHost()
+            ? `Link dài ${generatedFullUrl.length} ký tự — mã QR dùng bản gọn để quét nhạy.`
+            : `Ảnh từ máy được gói thẳng vào link nên link dài (${generatedFullUrl.length} ký tự): gửi qua Messenger/Zalo vẫn đủ ảnh, nhưng mã QR sẽ KHÔNG kèm ảnh máy. Muốn QR có ảnh: dán link ảnh HTTPS hoặc dùng máy chủ ảnh có proxy backend.`;
         linkSizeWarn.classList.remove("hidden");
     } else {
         generatedQrUrl = generatedFullUrl;
@@ -246,7 +296,7 @@ btnPreviewLink.addEventListener("click", () => {
 });
 
 // ==========================================
-// ROMANTIC ENVELOPE QR CARD GENERATOR (900×1180 PNG)
+// ROMANTIC ENVELOPE QR CARD GENERATOR (900×1070 PNG)
 // ==========================================
 function roundedRect(ctx, x, y, w, h, r) {
     ctx.beginPath();
@@ -309,7 +359,7 @@ function drawQrLetterCard(url, title, locked) {
         return false;
     }
     qrCanvas.width = 900;
-    qrCanvas.height = 1180;
+    qrCanvas.height = 1070;
 
     const W = qrCanvas.width;
     const H = qrCanvas.height;
@@ -397,35 +447,25 @@ function drawQrLetterCard(url, title, locked) {
     drawHollyCluster(ctx, letX + 44, letY + 46, 0.72, 1);
     drawHollyCluster(ctx, letX + letW - 44, letY + 46, 0.72, -1);
 
-    // Letter Heading
+    // Letter Heading (no text on the QR card — only a tiny divider ornament)
     ctx.save();
-    ctx.fillStyle = "#b48236";
-    ctx.font = "600 20px 'Segoe UI', sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("✦  SPECIAL CHRISTMAS GIFT  ✦", W / 2, letY + 78);
-
-    ctx.fillStyle = "#7f1d36";
-    ctx.font = "italic 700 44px Georgia, 'Times New Roman', serif";
-    const safeTitle = String(title || "Merry Christmas").slice(0, 26);
-    ctx.fillText(safeTitle, W / 2, letY + 138, letW - 96);
-
     ctx.strokeStyle = "rgba(180, 130, 54, 0.45)";
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.moveTo(W / 2 - 120, letY + 166);
-    ctx.lineTo(W / 2 + 120, letY + 166);
+    ctx.moveTo(W / 2 - 120, letY + 52);
+    ctx.lineTo(W / 2 + 120, letY + 52);
     ctx.stroke();
     ctx.restore();
 
     // 4. Generate crisp high-contrast QR code
-    const qr = window.qrcode(0, "M");
+    const qr = window.qrcode(0, "L");
     qr.addData(url);
     qr.make();
     const modules = qr.getModuleCount();
-    const qrSize = 360;
+    const qrSize = 440;
     const cell = qrSize / modules;
     const qrX = (W - qrSize) / 2;
-    const qrY = letY + 182;
+    const qrY = letY + 96;
 
     // White quiet zone frame behind QR
     ctx.save();
@@ -448,26 +488,6 @@ function drawQrLetterCard(url, title, locked) {
                 );
             }
         }
-    }
-    ctx.restore();
-
-    // Passcode badge (if locked)
-    ctx.save();
-    ctx.textAlign = "center";
-    if (locked) {
-        roundedRect(ctx, W / 2 - 140, qrY + qrSize + 24, 280, 38, 19);
-        ctx.fillStyle = "#fdf0f3";
-        ctx.fill();
-        ctx.lineWidth = 1.5;
-        ctx.strokeStyle = "#e08ba3";
-        ctx.stroke();
-        ctx.fillStyle = "#8a2440";
-        ctx.font = "600 18px 'Segoe UI', sans-serif";
-        ctx.fillText("🔒 Kèm mật mã bí mật 4 số", W / 2, qrY + qrSize + 49);
-    } else {
-        ctx.fillStyle = "#8a5a44";
-        ctx.font = "italic 500 20px Georgia, 'Times New Roman', serif";
-        ctx.fillText("Mở camera quét để xem điều bất ngờ", W / 2, qrY + qrSize + 50);
     }
     ctx.restore();
 
@@ -542,15 +562,6 @@ function drawQrLetterCard(url, title, locked) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("♥", W / 2, envY + 207);
-    ctx.restore();
-
-    // Romantic footer message
-    ctx.save();
-    ctx.fillStyle = "#fde6c8";
-    ctx.font = "italic 500 24px Georgia, 'Times New Roman', serif";
-    ctx.textAlign = "center";
-    ctx.fillText("“Quét mã để mở món quà Giáng Sinh", W / 2, 1082);
-    ctx.fillText("dành riêng cho bạn ✨”", W / 2, 1118);
     ctx.restore();
 
     return true;

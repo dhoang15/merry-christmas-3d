@@ -18,7 +18,7 @@
         <button id="btn-auto" class="pill-btn" type="button" title="Bật/tắt tự chạy (chạm màn hình để tự chuyển cảnh)">⏸ Tự chọn</button>
     </div>
 
-    <!-- Top-right: ONLY 2 clean circular buttons (Camera Hand Control + Music Note) -->
+    <!-- Top-right controls; the YouTube link appears only on cards that include one. -->
     <div id="top-right-controls" class="hud-bar">
         <button id="btn-hand" class="circle-icon-btn hand-toggle" type="button" title="Bật/tắt camera điều khiển bằng tay" aria-label="Điều khiển bằng tay">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -34,6 +34,13 @@
                 <line class="slash" x1="3" y1="3" x2="21" y2="21"></line>
             </svg>
         </button>
+        <a id="youtube-link" class="circle-icon-btn youtube-link hidden" target="_blank" rel="noopener noreferrer" title="Mở video YouTube ở tab mới" aria-label="Mở video YouTube ở tab mới">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 3h7v7"></path>
+                <path d="M10 14 21 3"></path>
+                <path d="M21 14v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h6"></path>
+            </svg>
+        </a>
     </div>
 
     <!-- Centered Merry Christmas title (Tree scene — fixed center across desktop & mobile) -->
@@ -102,11 +109,11 @@
             <canvas id="hand-canvas" width="320" height="240"></canvas>
         </div>
         <ul class="gesture-guide">
-            <li data-gesture="FIST"><span>✊</span> Nắm tay: Cây thông 3D</li>
-            <li data-gesture="THUMBS_UP"><span>👍</span> Ngón cái: Sao băng & Thiệp</li>
-            <li data-gesture="OPEN_PALM"><span>🖐️</span> Xòe tay: Vô số sao & xoay</li>
-            <li data-gesture="PEACE"><span>✌️</span> 2 ngón: Chữ chúc mừng 3D</li>
-            <li data-gesture="PINCH"><span>👌</span> Chụm ngón: Trái tim Halo & ảnh</li>
+            <li data-gesture="FIST"><span>✊</span> Nắm tay: Cây thông</li>
+            <li data-gesture="THUMBS_UP"><span>👍</span> Ngón cái: Sao băng</li>
+            <li data-gesture="OPEN_PALM"><span>🖐️</span> Xòe tay: Bung sao</li>
+            <li data-gesture="PEACE"><span>✌️</span> Hai ngón: Chữ 3D</li>
+            <li data-gesture="PINCH"><span>👌</span> Chụm ngón: Trái tim</li>
         </ul>
     </section>
 

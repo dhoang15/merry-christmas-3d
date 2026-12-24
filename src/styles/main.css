@@ -107,6 +107,11 @@ html, body {
     gap: 8px;
 }
 
+.youtube-link {
+    color: #ff5a5f;
+    text-decoration: none;
+}
+
 .music-btn .slash {
     opacity: 0.92;
     transition: opacity 0.25s ease;

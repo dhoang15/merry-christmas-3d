@@ -6,7 +6,7 @@ import { EffectsController } from "./effects.js";
 import { PhotoSnowGallery } from "./photos.js";
 import { HandTracker, GESTURE_LABELS } from "./hand-tracker.js";
 import { readSharePayloadFromUrl } from "./share-codec.js";
-import { RANDOM_MUSIC, resolveMusicSrc } from "./playlist.js";
+import { getYouTubeVideoId, RANDOM_MUSIC, resolveMusicSrc } from "./playlist.js";
 
 const DEFAULT_CONFIG = window.CHRISTMAS_CONFIG || {
     recipientName: "Bạn",
@@ -39,6 +39,7 @@ const btnCloseLetter = document.getElementById("btn-close-letter");
 const btnAuto = document.getElementById("btn-auto");
 const btnHand = document.getElementById("btn-hand");
 const btnMusic = document.getElementById("btn-music");
+const youtubeLink = document.getElementById("youtube-link");
 const bgMusic = document.getElementById("bg-music");
 const handHud = document.getElementById("hand-hud");
 const handVideo = document.getElementById("hand-video");
@@ -435,16 +436,39 @@ async function tryPlayMusic(silent = false) {
     }
 }
 
+// Nhạc LUÔN BẬT: tự phát ngay khi mở trang; nếu trình duyệt chặn autoplay thì phát
+// ngay ở lần chạm/bấm/gõ phím đầu tiên. Chỉ tắt khi người dùng bấm nút nốt nhạc.
+let userMuted = false;
+
 btnMusic.addEventListener("click", (e) => {
     e.stopPropagation();
-    if (musicPlaying) { bgMusic.pause(); setMusicUI(false); }
-    else tryPlayMusic(false);
+    if (musicPlaying) {
+        userMuted = true;
+        bgMusic.pause();
+        setMusicUI(false);
+    } else {
+        userMuted = false;
+        tryPlayMusic(false, true);
+    }
 });
 
 let firstTouch = false;
-window.addEventListener("pointerdown", () => {
-    if (!firstTouch && isUnlocked) { firstTouch = true; if (!musicPlaying) tryPlayMusic(true); }
-}, { passive: true });
+const kickMusic = (e) => {
+    if (userMuted || musicPlaying) return;
+    if (e && e.target && e.target.closest && e.target.closest("#btn-music")) return;
+    tryPlayMusic(true);
+};
+["pointerdown", "touchstart", "click", "keydown"].forEach((ev) =>
+    window.addEventListener(ev, kickMusic, { passive: true, capture: true })
+);
+document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !userMuted && !musicPlaying) {
+        tryPlayMusic(true);
+    }
+});
+bgMusic.addEventListener("pause", () => { if (!bgMusic.ended) setMusicUI(false); });
+bgMusic.addEventListener("playing", () => setMusicUI(true));
+
 
 btnAuto.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -573,18 +597,9 @@ const handTracker = new HandTracker({
         handHud.classList.add("hidden");
         if (autoMode && isUnlocked) scheduleNextAuto();
     },
-    onUpdate: ({ gesture, triggered, handX, handY }) => {
+    onUpdate: ({ gesture, triggered }) => {
         highlightGestureGuide(gesture);
         if (!isUnlocked) return;
-
-        if (gesture === "OPEN_PALM") {
-            userRotY += ((handX - 0.5) * 4.2 - userRotY) * 0.1;
-            userRotX += ((handY - 0.5) * 1.1 - userRotX) * 0.1;
-        }
-        if (gesture === "PINCH" && currentScene === "heart" && photoGallery.count > 0 && !triggered) {
-            const idx = Math.min(photoGallery.count - 1, Math.floor(handX * photoGallery.count));
-            if (idx !== activeZoomIndex) openPhotoZoom(idx);
-        }
         if (!triggered) return;
 
         autoMode = false;
@@ -597,20 +612,19 @@ const handTracker = new HandTracker({
             showToast("✊ Cây thông 3D", 1600);
         } else if (gesture === "THUMBS_UP") {
             closePhotoZoom();
-            if (currentScene === "letter") { triggerCardToStarburst({ fromAuto: false }); showToast("👍 Bung vô số vì sao!", 1600); }
-            else { enterScene("meteor", { fromAuto: false }); showToast("👍 Sao băng đâm cây → Thiệp!", 1800); }
+            enterScene("meteor", { fromAuto: false });
+            showToast("👍 Sao băng", 1600);
         } else if (gesture === "OPEN_PALM") {
             closePhotoZoom();
-            if (currentScene === "letter") triggerCardToStarburst({ fromAuto: false });
-            else enterScene("starburst");
-            showToast("🖐️ Vô số vì sao & xoay 3D", 1600);
+            enterScene("starburst", { fromAuto: false });
+            showToast("🖐️ Bung sao", 1600);
         } else if (gesture === "PEACE") {
             closePhotoZoom();
             enterScene("text", { advanceText: currentScene === "text" });
-            showToast("✌️ Chữ chúc mừng 3D", 1600);
+            showToast("✌️ Chữ 3D", 1600);
         } else if (gesture === "PINCH") {
-            if (currentScene !== "heart") enterScene("heart");
-            if (photoGallery.count > 0) openPhotoZoom(Math.floor(handX * photoGallery.count));
+            closePhotoZoom();
+            enterScene("heart", { fromAuto: false });
             showToast("👌 Trái tim Halo 3D", 1600);
         }
     }
@@ -666,7 +680,7 @@ function setupPasscodeGate(expectedPin, hintText) {
             passcodeGate.classList.add("hidden");
             isUnlocked = true;
             firstTouch = true;
-            tryPlayMusic(true);
+            if (!userMuted) tryPlayMusic(true);
             enterScene("tree", { fromAuto: false, replayBuild: true });
             return;
         }
@@ -851,7 +865,7 @@ function animate() {
     sizeAttr.needsUpdate = true; specAttr.needsUpdate = true;
     if (updateColorsNow) colAttr.needsUpdate = true;
 
-    photoGallery.update(dt, elapsed, isUnlocked && photoGallery.count > 0 && (currentScene === "tree" || currentScene === "heart"), camera);
+    photoGallery.update(dt, elapsed, (isUnlocked && photoGallery.count > 0 && (currentScene === "tree" || currentScene === "heart")) ? currentScene : "none", camera, worldGroup);
 
     if (isUnlocked && elapsed - lastFireworkTime > (currentScene === "starburst" ? 1.8 : 4.2)) {
         lastFireworkTime = elapsed;
@@ -892,8 +906,18 @@ window.addEventListener("resize", () => {
 async function init() {
     updateAutoButtonUI();
     const shared = await readSharePayloadFromUrl();
+    if (!shared) tryPlayMusic(true);
 
     if (shared) {
+        const legacyYouTubeId = getYouTubeVideoId(shared.m);
+        const externalYouTubeId = getYouTubeVideoId(shared.yt)
+            || getYouTubeVideoId(`youtube:${String(shared.yt || "")}`)
+            || legacyYouTubeId;
+        if (legacyYouTubeId) shared.m = "last-christmas";
+        if (externalYouTubeId) {
+            youtubeLink.href = `https://www.youtube.com/watch?v=${externalYouTubeId}`;
+            youtubeLink.classList.remove("hidden");
+        }
         if (shared.t) ACTIVE_CONFIG.introHeading = String(shared.t);
         if (Array.isArray(shared.s) && shared.s.length) ACTIVE_CONFIG.introSubtitles = shared.s.map(String);
         if (shared.lt) ACTIVE_CONFIG.letterTitle = String(shared.lt);
@@ -908,6 +932,7 @@ async function init() {
         }
         applyConfigToDOM();
         rebuildTextShape(shapes, (ACTIVE_CONFIG.morphTexts && ACTIVE_CONFIG.morphTexts[0]) || "Giáng Sinh an lành ✨");
+        tryPlayMusic(true);
 
         if (Array.isArray(shared.ph) && shared.ph.length) {
             await photoGallery.addPhotoSources(shared.ph);

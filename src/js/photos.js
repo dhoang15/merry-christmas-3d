@@ -123,6 +123,8 @@ function createPolaroidTexture(img, captionText) {
     return tex;
 }
 
+const HANG_STRING = 0.42; // độ dài dây treo ảnh trên cây thông
+
 function loadImage(src) {
     return new Promise((resolve) => {
         const img = new Image();
@@ -172,7 +174,12 @@ export class PhotoSnowGallery {
         const isPortrait = window.innerWidth < window.innerHeight;
         const startIdx = this.entries.length;
         const totalAfter = startIdx + list.length;
+        // Origin = móc treo trên cành cây; dây treo chạy xuống rồi tới tấm ảnh
         const cardGeo = new THREE.PlaneGeometry(1.32, 1.62);
+        cardGeo.translate(0, -(0.81 + HANG_STRING), 0);
+        const stringGeo = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(0, 0.02, 0), new THREE.Vector3(0, -HANG_STRING - 0.04, 0)
+        ]);
 
         for (let i = 0; i < list.length; i++) {
             const raw = list[i];
@@ -193,6 +200,9 @@ export class PhotoSnowGallery {
             });
             const mesh = new THREE.Mesh(cardGeo.clone(), mat);
             mesh.userData = { photoIndex: idx };
+            const stringMat = new THREE.LineBasicMaterial({ color: 0xf3d27a, transparent: true, opacity: 0, depthWrite: false });
+            const string = new THREE.Line(stringGeo, stringMat);
+            mesh.add(string);
             this.group.add(mesh);
 
             const side = idx % 2 === 0 ? -1 : 1;
@@ -205,6 +215,9 @@ export class PhotoSnowGallery {
                 isObjectUrl,
                 mesh,
                 mat,
+                string,
+                stringMat,
+                snap: true,
                 side,
                 baseX: slot.baseX,
                 baseZ: slot.baseZ,
@@ -271,49 +284,82 @@ export class PhotoSnowGallery {
         return { index: safeIdx, entry: this.entries[safeIdx] };
     }
 
-    update(dt, elapsed, show, camera) {
+    update(dt, elapsed, mode, camera, treeGroup) {
         const isPortrait = window.innerWidth < window.innerHeight;
         const fadeInRate = 1 - Math.exp(-4.5 * dt);
         const fadeOutMul = Math.exp(-9.0 * dt);
+        const moveRate = 1 - Math.exp(-5.0 * dt);
+        const n = this.entries.length;
+        if (treeGroup) treeGroup.updateMatrixWorld();
+        const groupPos = treeGroup ? treeGroup.getWorldPosition(this._tmpG || (this._tmpG = new THREE.Vector3())) : null;
+        const v = this._tmpV || (this._tmpV = new THREE.Vector3());
 
-        for (const entry of this.entries) {
+        this.entries.forEach((entry, i) => {
             const m = entry.mesh;
-            if (!show) {
+            if (mode === "none") {
                 entry.mat.opacity *= fadeOutMul;
+                entry.stringMat.opacity = entry.mat.opacity;
                 if (entry.mat.opacity < 0.015) {
                     entry.mat.opacity = 0;
                     m.visible = false;
+                    entry.snap = true;
                 }
-                continue;
+                return;
             }
-
             m.visible = true;
-            entry.y -= entry.fallSpeed * dt;
-            if (entry.y < -6.8) {
-                entry.y = 10.2 + Math.random() * 1.8;
-                const slot = this.computeLaneSlot(entry.side, isPortrait);
-                entry.baseX = slot.baseX;
-                entry.baseZ = slot.baseZ;
-                entry.scaleBase = slot.scaleBase;
-                entry.maxOpacity = slot.maxOpacity;
+            let targetOp, scale;
+
+            if (mode === "tree" && treeGroup) {
+                // 🎄 Treo từng tấm ảnh lên cành thông như quả châu, xoay theo cây
+                const h = 0.16 + 0.6 * (1 - (i + 0.5) / Math.max(1, n));
+                const a = i * 2.39996 + 0.6;
+                const r = ((1 - h) * 4.55 + 0.14) * 0.97;
+                v.set(Math.cos(a) * r, -3.85 + h * 8.95, Math.sin(a) * r);
+                treeGroup.localToWorld(v);
+                const zn = (v.z - groupPos.z) / Math.max(0.5, r);
+                const facing = smoothstep(-0.55, 0.45, zn);
+                scale = (isPortrait ? 0.5 : 0.58) * (0.82 + 0.18 * facing);
+                targetOp = 0.95 * (0.12 + 0.88 * facing);
+                m.renderOrder = facing > 0.5 ? 3 : 0;
+                entry.string.visible = true;
+                if (entry.snap) { m.position.copy(v); entry.snap = false; }
+                else m.position.lerp(v, moveRate);
+                m.scale.setScalar(m.scale.x + (scale - m.scale.x) * moveRate);
+                m.lookAt(camera.position);
+                // Đung đưa nhẹ quanh móc treo
+                m.rotateZ(Math.sin(elapsed * 1.5 + entry.swayPhase) * 0.1);
+            } else {
+                // ❤️ Trái tim: giữ nguyên kiểu ảnh trôi như tuyết ở 2 bên cánh
+                entry.y -= entry.fallSpeed * dt;
+                if (entry.y < -6.8) {
+                    entry.y = 10.2 + Math.random() * 1.8;
+                    const slot = this.computeLaneSlot(entry.side, isPortrait);
+                    entry.baseX = slot.baseX;
+                    entry.baseZ = slot.baseZ;
+                    entry.scaleBase = slot.scaleBase;
+                    entry.maxOpacity = slot.maxOpacity;
+                    entry.snap = true;
+                }
+                const swayX = Math.sin(elapsed * entry.swayFreq + entry.swayPhase) * entry.swayAmp;
+                const swayZ = Math.cos(elapsed * entry.swayFreq * 0.7 + entry.swayPhase) * 0.35;
+                scale = entry.scaleBase;
+                // Bù lại độ lệch móc treo để tâm ảnh nằm đúng làn trôi
+                v.set(entry.baseX + swayX, entry.y + (0.81 + HANG_STRING) * scale, entry.baseZ + swayZ);
+                const topFade = smoothstep(10.6, 7.6, entry.y);
+                const botFade = smoothstep(-6.8, -4.6, entry.y);
+                targetOp = entry.maxOpacity * topFade * botFade;
+                m.renderOrder = 0;
+                entry.string.visible = false;
+                if (entry.snap) { m.position.copy(v); entry.snap = false; }
+                else m.position.lerp(v, moveRate);
+                m.scale.setScalar(m.scale.x + (scale - m.scale.x) * moveRate);
+                m.lookAt(camera.position);
+                m.rotateZ(entry.tiltBase + Math.sin(elapsed * entry.swayFreq + entry.swayPhase) * 0.09);
+                m.rotateY(Math.sin(elapsed * 0.65 + entry.swayPhase) * 0.14);
             }
 
-            // Gentle wind sway constrained safely inside outer wing lane
-            const swayX = Math.sin(elapsed * entry.swayFreq + entry.swayPhase) * entry.swayAmp;
-            const swayZ = Math.cos(elapsed * entry.swayFreq * 0.7 + entry.swayPhase) * 0.35;
-            m.position.set(entry.baseX + swayX, entry.y, entry.baseZ + swayZ);
-
-            // Soft snow fade at top & bottom boundaries
-            const topFade = smoothstep(10.6, 7.6, entry.y);
-            const botFade = smoothstep(-6.8, -4.6, entry.y);
-            const targetOp = entry.maxOpacity * topFade * botFade;
             entry.mat.opacity += (targetOp - entry.mat.opacity) * fadeInRate;
-
-            m.scale.setScalar(entry.scaleBase);
-            m.lookAt(camera.position);
-            // Natural fluttering paper tilt
-            m.rotateZ(entry.tiltBase + Math.sin(elapsed * entry.swayFreq + entry.swayPhase) * 0.09);
-            m.rotateY(Math.sin(elapsed * 0.65 + entry.swayPhase) * 0.14);
-        }
+            entry.stringMat.opacity = entry.mat.opacity * 0.9;
+        });
     }
 }

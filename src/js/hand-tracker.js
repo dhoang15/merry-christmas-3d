@@ -20,11 +20,11 @@ const HAND_CONNECTIONS = [
 
 export const GESTURE_LABELS = {
     NONE: "Chờ tay...",
-    FIST: "✊ Cây thông 3D",
-    THUMBS_UP: "👍 Sao băng & Thiệp",
-    OPEN_PALM: "🖐️ Vô số sao & xoay",
-    PEACE: "✌️ Chữ chúc mừng 3D",
-    PINCH: "👌 Trái tim & ảnh"
+    FIST: "✊ Cây thông",
+    THUMBS_UP: "👍 Sao băng",
+    OPEN_PALM: "🖐️ Bung sao",
+    PEACE: "✌️ Chữ 3D",
+    PINCH: "👌 Trái tim"
 };
 
 function dist3D(a, b) {

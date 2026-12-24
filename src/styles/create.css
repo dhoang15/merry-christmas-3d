@@ -102,6 +102,20 @@ body {
     margin-top: 10px;
 }
 
+.youtube-music-preview {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    background: #d9232e;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
 .qr-style-switch {
     display: flex;
     justify-content: center;
