@@ -26,9 +26,11 @@ Trải nghiệm web Giáng Sinh 3D tương tác bằng **Three.js + Custom GLSL 
 merry-christmas-3d/
 ├── index.html
 ├── package.json
-├── server.js
+├── vercel.json
 ├── .gitignore
 ├── README.md
+├── scripts/
+│   └── dev-server.js         # Local dev server (npm start)
 ├── assets/
 │   └── audio/
 │       └── last-christmas.mp3

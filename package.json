@@ -2,9 +2,8 @@
   "name": "merry-christmas-3d",
   "version": "1.0.0",
   "description": "Interactive 3D Christmas micro-pixel WebGL experience with meteor-to-card animation, Polaroid snow photos, continuous palette cycling, and MediaPipe hand-gesture controls.",
-  "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node scripts/dev-server.js"
   },
   "keywords": [
     "christmas",
