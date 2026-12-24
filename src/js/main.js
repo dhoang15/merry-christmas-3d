@@ -6,6 +6,7 @@ import { EffectsController } from "./effects.js";
 import { PhotoSnowGallery } from "./photos.js";
 import { HandTracker, GESTURE_LABELS } from "./hand-tracker.js";
 import { readSharePayloadFromUrl } from "./share-codec.js";
+import { RANDOM_MUSIC, resolveMusicSrc } from "./playlist.js";
 
 const DEFAULT_CONFIG = window.CHRISTMAS_CONFIG || {
     recipientName: "Bạn",
@@ -77,7 +78,15 @@ function triggerFlash() {
 function applyConfigToDOM() {
     introHeading.textContent = ACTIVE_CONFIG.introHeading || "Merry Christmas";
     letterTitle.textContent = ACTIVE_CONFIG.letterTitle || "MERRY CHRISTMAS";
-    bgMusic.src = ACTIVE_CONFIG.musicSrc || "assets/audio/last-christmas.mp3";
+    const mode = ACTIVE_CONFIG.musicSrc || "last-christmas";
+    const isRandom = mode === RANDOM_MUSIC;
+    bgMusic.loop = !isRandom;
+    bgMusic.src = resolveMusicSrc(mode);
+    bgMusic.onended = isRandom ? () => {
+        // Chế độ ngẫu nhiên: hết bài thì chuyển sang bài Giáng Sinh khác
+        bgMusic.src = resolveMusicSrc(RANDOM_MUSIC, bgMusic.getAttribute("src"));
+        bgMusic.play().catch(() => {});
+    } : null;
     document.title = `${ACTIVE_CONFIG.introHeading || "Merry Christmas"} 🎄`;
 }
 applyConfigToDOM();

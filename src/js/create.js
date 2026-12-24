@@ -1,4 +1,12 @@
 import { encodeSharePayload } from "./share-codec.js";
+import { PLAYLIST, RANDOM_MUSIC, resolveMusicSrc } from "./playlist.js";
+import { drawQrBouquetCard as paintBouquet } from "./qr-bouquet.js";
+
+function drawQrBouquetCard(url, title, locked) {
+    const ok = paintBouquet(qrCanvas, url, title, locked);
+    if (!ok) showToast("Chưa tải được thư viện QR. Vui lòng thử lại.");
+    return ok;
+}
 
 // ==========================================
 // CREATOR PAGE LOGIC (/create.html)
@@ -65,10 +73,23 @@ inputPasscode.addEventListener("input", () => {
     inputPasscode.value = inputPasscode.value.replace(/\D/g, "").slice(0, 4);
 });
 
-// Music selector
+// Music selector (playlist + random + custom URL)
+const musicPreview = document.getElementById("music-preview");
+const customOpt = selectMusic.querySelector('option[value="custom"]');
+PLAYLIST.forEach((t) => {
+    const opt = document.createElement("option");
+    opt.value = t.id;
+    opt.textContent = `♪ ${t.title}`;
+    selectMusic.insertBefore(opt, customOpt);
+});
+selectMusic.value = RANDOM_MUSIC;
 selectMusic.addEventListener("change", () => {
     inputCustomMusic.classList.toggle("hidden", selectMusic.value !== "custom");
+    if (selectMusic.value !== "custom") {
+        musicPreview.src = resolveMusicSrc(selectMusic.value);
+    }
 });
+musicPreview.src = resolveMusicSrc(RANDOM_MUSIC);
 
 // Compress local image to lightweight WebP/JPEG dataURL so it fits inside share links
 function compressImage(file, maxEdge = 240, quality = 0.62) {
@@ -287,6 +308,8 @@ function drawQrLetterCard(url, title, locked) {
         showToast("Chưa tải được thư viện QR. Vui lòng thử lại.");
         return false;
     }
+    qrCanvas.width = 900;
+    qrCanvas.height = 1180;
 
     const W = qrCanvas.width;
     const H = qrCanvas.height;
@@ -533,9 +556,23 @@ function drawQrLetterCard(url, title, locked) {
     return true;
 }
 
+let qrStyle = "bouquet";
+const styleBtns = document.querySelectorAll(".qr-style-btn");
+
+function renderQrCard() {
+    const fn = qrStyle === "letter" ? drawQrLetterCard : drawQrBouquetCard;
+    return fn(generatedQrUrl, lastPayloadMeta.title, lastPayloadMeta.locked);
+}
+
+styleBtns.forEach((b) => b.addEventListener("click", () => {
+    qrStyle = b.dataset.style;
+    styleBtns.forEach((x) => x.classList.toggle("active", x === b));
+    renderQrCard();
+}));
+
 btnOpenQr.addEventListener("click", () => {
     if (!generatedQrUrl) return;
-    const ok = drawQrLetterCard(generatedQrUrl, lastPayloadMeta.title, lastPayloadMeta.locked);
+    const ok = renderQrCard();
     if (!ok) return;
 
     if (generatedQrUrl !== generatedFullUrl) {
@@ -552,7 +589,7 @@ qrModal.addEventListener("click", (e) => { if (e.target === qrModal) qrModal.cla
 
 btnDownloadQr.addEventListener("click", () => {
     const link = document.createElement("a");
-    link.download = `thiep-qr-giang-sinh.png`;
+    link.download = `thiep-qr-giang-sinh-${qrStyle}.png`;
     link.href = qrCanvas.toDataURL("image/png");
     link.click();
     showToast("Đã tải ảnh thiệp QR lãng mạn! 💌");

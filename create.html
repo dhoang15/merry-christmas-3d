@@ -15,6 +15,7 @@
             <span class="creator-badge">🎄 Merry Christmas 3D</span>
             <h1>Nhập nội dung</h1>
             <p>Tạo link &amp; thiệp mã QR lãng mạn gửi riêng người thương</p>
+            <a class="home-link" href="./">🎄 Xem trang Giáng Sinh chính →</a>
         </header>
 
         <form id="creator-form" class="creator-form" novalidate>
@@ -84,9 +85,11 @@ Một năm mới đầy may mắn</textarea>
             <section class="field-card">
                 <label class="field-label" for="select-music">♪ Nhạc nền</label>
                 <select id="select-music" class="select-input">
-                    <option value="assets/audio/last-christmas.mp3">Last Christmas (.seventhu — mặc định)</option>
+                    <option value="random">🎲 Ngẫu nhiên (tự đổi bài Giáng Sinh)</option>
+                    <!-- Các bài trong playlist được thêm tự động từ src/js/playlist.js -->
                     <option value="custom">Link nhạc MP3 tùy chỉnh...</option>
                 </select>
+                <audio id="music-preview" class="music-preview" controls preload="none"></audio>
                 <input id="input-custom-music" class="text-input mt hidden" type="url" placeholder="https://.../nhac-giang-sinh.mp3" />
             </section>
 
@@ -115,7 +118,11 @@ Một năm mới đầy may mắn</textarea>
     <div id="qr-modal" class="qr-modal hidden" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
         <div class="qr-modal-box">
             <button id="btn-close-qr" class="qr-close-btn" type="button" aria-label="Đóng">✕</button>
-            <h2 id="qr-modal-title">Thiệp QR Lá Thư Giáng Sinh 💌</h2>
+            <h2 id="qr-modal-title">Thiệp QR Giáng Sinh 💐</h2>
+            <div class="qr-style-switch" role="tablist">
+                <button class="qr-style-btn active" type="button" data-style="bouquet">💐 Bó hoa</button>
+                <button class="qr-style-btn" type="button" data-style="letter">💌 Lá thư</button>
+            </div>
             <div class="qr-canvas-wrap">
                 <canvas id="qr-card-canvas" width="900" height="1180"></canvas>
             </div>

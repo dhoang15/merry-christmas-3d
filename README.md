@@ -67,3 +67,16 @@ npm start
 
 - Trang chính: **`http://localhost:3000/`**
 - Trang tạo link & QR (chỉ chia sẻ cho người bạn muốn): **`http://localhost:3000/create.html`**
+
+## 🌐 GitHub Pages
+
+- Trang chính: https://dhoang15.github.io/merry-christmas-3d/
+- Trang tạo link / mật mã / QR: https://dhoang15.github.io/merry-christmas-3d/create.html
+
+## 🎵 Nhạc nền
+
+Chọn từng bài hoặc **🎲 Ngẫu nhiên** (hết bài tự đổi bài khác). Playlist ở `src/js/playlist.js`.
+
+- Last Christmas (TikTok @.seventhu)
+- Jingle Bells, We Wish You a Merry Christmas, Silent Night, Deck the Halls — Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 — http://creativecommons.org/licenses/by/4.0/
+
