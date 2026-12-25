@@ -16,6 +16,9 @@ window.CHRISTMAS_CONFIG = {
     // File nhạc nền (Last Christmas - TikTok @.seventhu)
     musicSrc: "assets/audio/last-christmas.mp3",
 
+    // Public URL của Cloudflare Worker upload (secret chỉ được lưu trong Worker)
+    imageUploadEndpoint: "",
+
     // Tiêu đề & phụ đề đổi dần ở phân cảnh Cây thông 3D
     introHeading: "Merry Christmas",
     introSubtitles: [

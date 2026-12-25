@@ -1,10 +1,6 @@
-// ImgBB upload is disabled by default. Never put a private API key in this
-// browser-delivered file: visitors can inspect it. Use a server-side proxy
-// with a server-only secret if hosted uploads are needed.
+const IMAGE_UPLOAD_ENDPOINT = String(window.CHRISTMAS_CONFIG?.imageUploadEndpoint || "").trim();
 
-export const IMGBB_API_KEY = "";
-
-export const hasImageHost = () => Boolean(IMGBB_API_KEY);
+export const hasImageHost = () => Boolean(IMAGE_UPLOAD_ENDPOINT);
 
 // Resize ảnh về cạnh dài tối đa maxEdge, trả về dataURL (WebP, fallback JPEG)
 export function resizeImageFile(file, maxEdge, quality) {
@@ -45,17 +41,22 @@ export function resizeImageFile(file, maxEdge, quality) {
     });
 }
 
-// Upload 1 ảnh (dataURL) lên ImgBB → trả về link ảnh trực tiếp https://i.ibb.co/...
+// Gửi ảnh tới backend; API key ImgBB chỉ tồn tại trong biến môi trường Worker.
 export async function uploadToImageHost(dataUrl, name = "noel") {
-    if (!IMGBB_API_KEY) throw new Error("NO_KEY");
+    if (!IMAGE_UPLOAD_ENDPOINT) throw new Error("NO_UPLOAD_ENDPOINT");
+    const image = String(dataUrl).match(/^data:image\/(?:webp|jpeg|png);base64,([A-Za-z0-9+/]+={0,2})$/);
+    if (!image) throw new Error("INVALID_IMAGE_DATA");
+
     const body = new FormData();
-    body.append("image", dataUrl.split(",")[1]);
+    body.append("image", image[1]);
     body.append("name", String(name).slice(0, 40));
-    const res = await fetch(`https://api.imgbb.com/1/upload?key=${encodeURIComponent(IMGBB_API_KEY)}`, {
+    const res = await fetch(IMAGE_UPLOAD_ENDPOINT, {
         method: "POST",
         body
     });
     const json = await res.json();
-    if (!res.ok || !json || !json.success) throw new Error("UPLOAD_FAILED");
-    return json.data.url;
+    if (!res.ok || !json || typeof json.url !== "string") throw new Error("UPLOAD_FAILED");
+    const uploadedUrl = new URL(json.url);
+    if (uploadedUrl.protocol !== "https:") throw new Error("INVALID_UPLOAD_URL");
+    return uploadedUrl.toString();
 }

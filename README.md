@@ -37,7 +37,7 @@ Khi bật camera, mỗi cử chỉ gọi một lệnh cảnh riêng: nắm tay �
 Mở trực tiếp `/create.html`, nhập nội dung, chọn nhạc và nhấn **TẠO LINK**. Trang chính không hiển thị liên kết tới trang tạo thiệp.
 
 - Để trống mật mã thì link mở thẳng; nhập đủ 4 chữ số thì trang nhận yêu cầu nhập mật mã. Gợi ý là tùy chọn.
-- Có thể thêm tối đa 8 ảnh từ máy hoặc dán link ảnh HTTPS. Ảnh từ máy có thumbnail nhẹ cho trang tạo thiệp; link lưu bản nén nét tối đa 1280 px để phóng to xem rõ trên điện thoại. Ảnh được nhúng vào dữ liệu link, không tải lên máy chủ mặc định.
+- Có thể thêm tối đa 8 ảnh từ máy hoặc dán link ảnh HTTPS. Ảnh từ máy có thumbnail nhẹ cho trang tạo thiệp; link lưu bản nén nét tối đa 1280 px để phóng to xem rõ trên điện thoại. Khi cấu hình Cloudflare Worker, ảnh sẽ được upload lên ImgBB và QR có thể giữ URL ảnh; nếu chưa cấu hình, ảnh được nhúng vào link và QR có thể bỏ ảnh khi link quá dài.
 - Chọn **Tạo QR** để tải thiệp PNG kiểu bó hoa (`900×990`) hoặc lá thư (`900×1070`). Mã QR dùng mức sửa lỗi L. Khi link vượt 1.600 ký tự, QR dùng link rút gọn và bỏ ảnh nhúng từ máy; link đầy đủ vẫn giữ ảnh.
 - Mã chia sẻ nằm trong URL hash `#d=...`; dữ liệu được nén khi trình duyệt hỗ trợ, không được mã hóa.
 
@@ -45,7 +45,21 @@ Mở trực tiếp `/create.html`, nhập nội dung, chọn nhạc và nhấn *
 
 PIN chỉ là màn hình chặn truy cập thông thường, **không phải bảo mật hay mã hóa**. Nội dung và PIN được chứa trong dữ liệu link và người nhận có thể đọc được. Không dùng tính năng này cho thông tin bí mật.
 
-Upload ảnh lên ImgBB đang tắt mặc định (`IMGBB_API_KEY` để trống trong `src/js/image-host.js`). Không đặt API key bí mật trong mã frontend hoặc commit key lên GitHub: mã chạy trên trình duyệt có thể bị người khác xem. Khi chưa bật máy chủ ảnh, ảnh nén được nhúng vào link; link có thể dài và QR rút gọn có thể không mang theo ảnh. Có thể dùng link ảnh HTTPS thay thế.
+Không đặt API key bí mật trong mã frontend hoặc commit key lên GitHub: mã chạy trên trình duyệt có thể bị người khác xem. Ảnh tải lên ImgBB là ảnh công khai với người có URL; không tải ảnh riêng tư hoặc nhạy cảm.
+
+### Bật upload ảnh để QR kèm ảnh
+
+GitHub Pages chỉ phục vụ file tĩnh, không thể nhận upload an toàn. Repo có một Cloudflare Worker làm proxy: API key ImgBB được giữ trong secret của Worker, không gửi xuống trình duyệt.
+
+1. Tạo API key ImgBB và đăng nhập Cloudflare bằng `npx wrangler login`; không gửi key qua chat hoặc lưu vào file trong repo.
+2. Dùng Wrangler CLI `4.36.0` trở lên. Từ thư mục repo, chạy `npx wrangler deploy` để tạo Worker. Nếu Cloudflare báo `namespace_id` đã dùng, đổi giá trị số `namespace_id` trong `wrangler.toml` thành một số duy nhất trong account.
+3. Chạy `npx wrangler secret put IMGBB_API_KEY` rồi nhập key tại prompt của Wrangler. Lệnh này triển khai phiên bản Worker mới với secret.
+4. Sao chép URL Worker được in sau deploy, rồi đặt `imageUploadEndpoint` trong `src/config.js` thành URL đó kèm `/upload`, ví dụ `https://<worker>.<subdomain>.workers.dev/upload`.
+5. Commit/push thay đổi `src/config.js` để GitHub Pages dùng endpoint mới. `ALLOWED_ORIGIN` trong `wrangler.toml` phải khớp với origin của site; nếu dùng domain riêng, thay giá trị này bằng `https://domain-cua-ban`.
+
+Worker giới hạn mỗi ảnh đã nén ở 4 MB và áp dụng rate limit xấp xỉ 10 upload mỗi phút cho mỗi IP. Nếu Worker chưa được cấu hình hoặc upload lỗi, ảnh vẫn nằm trong link đầy đủ; QR rút gọn có thể không chứa ảnh.
+
+Chạy `npm run test:worker` để kiểm tra endpoint cục bộ bằng mock; cần tài khoản Cloudflare và ImgBB để triển khai thật.
 
 ## Nhạc
 
@@ -57,7 +71,7 @@ Chỉnh `src/config.js` để thay tiêu đề, lời chúc, các câu chữ 3D,
 
 ## Triển khai
 
-Dự án là các file tĩnh, có thể triển khai lên GitHub Pages hoặc Vercel. Các URL nội bộ được dùng tương đối theo thư mục dự án.
+Dự án frontend là các file tĩnh, có thể triển khai lên GitHub Pages hoặc Vercel. Upload ảnh tùy chọn cần triển khai Worker riêng theo hướng dẫn bên trên. Các URL nội bộ được dùng tương đối theo thư mục dự án.
 
 - GitHub Pages: <https://dhoang15.github.io/merry-christmas-3d/>
 - Trang tạo link: <https://dhoang15.github.io/merry-christmas-3d/create.html>

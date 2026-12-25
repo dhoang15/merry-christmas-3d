@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "description": "Interactive 3D Christmas micro-pixel WebGL experience with meteor-to-card animation, Polaroid snow photos, continuous palette cycling, and MediaPipe hand-gesture controls.",
   "scripts": {
-    "start": "node scripts/dev-server.js"
+    "start": "node scripts/dev-server.js",
+    "test:worker": "node --test worker/index.test.mjs"
   },
   "keywords": [
     "christmas",

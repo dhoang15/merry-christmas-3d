@@ -28,6 +28,7 @@ const inputWishes = document.getElementById("input-wishes");
 const inputPhotos = document.getElementById("input-photos");
 const btnPickPhotos = document.getElementById("btn-pick-photos");
 const photoPreviewList = document.getElementById("photo-preview-list");
+const photoHint = document.getElementById("photo-hint");
 const inputPhotoUrls = document.getElementById("input-photo-urls");
 const selectMusic = document.getElementById("select-music");
 const inputCustomMusic = document.getElementById("input-custom-music");
@@ -46,6 +47,10 @@ const qrCanvas = document.getElementById("qr-card-canvas");
 const qrNote = document.getElementById("qr-note");
 const btnDownloadQr = document.getElementById("btn-download-qr");
 const toastEl = document.getElementById("creator-toast");
+
+if (hasImageHost()) {
+    photoHint.textContent = "Tối đa 8 ảnh. Ảnh được tải lên máy chủ ảnh để QR có thể kèm ảnh; URL ảnh sẽ công khai với người có link.";
+}
 
 let uploadedPhotos = []; // { dataUrl, name }
 let generatedFullUrl = "";
@@ -202,7 +207,7 @@ inputPhotos.addEventListener("change", async (e) => {
     const results = [];
     if (addedPhotos.length) results.push(`đã thêm ${addedPhotos.length} ảnh`);
     if (failedFiles.length) results.push(`không xử lý được ${failedFiles.length} tệp`);
-    if (failedUploads) results.push(`${failedUploads} ảnh không tải lên host`);
+    if (failedUploads) results.push(`${failedUploads} ảnh không tải lên host (link đầy đủ vẫn kèm ảnh; QR có thể bỏ ảnh)`);
     if (skippedByLimit) results.push(`đã bỏ qua ${skippedByLimit} tệp vì giới hạn 8 ảnh`);
     showToast(results.length ? `${results.join("; ")}.` : "Không thêm được ảnh nào.", 4200);
 });
