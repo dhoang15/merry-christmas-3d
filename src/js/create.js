@@ -133,12 +133,14 @@ inputCustomMusic.addEventListener("input", updateCustomMusicPreview);
 
 // Ảnh được nén để nhúng vào link; nếu image host được cấu hình thì thử tải bản nét lên host.
 async function prepareImage(file) {
-    const dataUrl = await resizeImageFile(file, 220, 0.6);
-    if (!dataUrl) return null;
-    const item = { dataUrl, name: file.name.replace(/\.[^.]+$/, "") || "Noel", hostedUrl: "", upload: null };
+    const [dataUrl, shareDataUrl] = await Promise.all([
+        resizeImageFile(file, 220, 0.6),
+        resizeImageFile(file, 1280, 0.82)
+    ]);
+    if (!dataUrl || !shareDataUrl) return null;
+    const item = { dataUrl, shareDataUrl, name: file.name.replace(/\.[^.]+$/, "") || "Noel", hostedUrl: "", upload: null };
     if (hasImageHost()) {
-        item.upload = resizeImageFile(file, 1280, 0.86)
-            .then((hi) => uploadToImageHost(hi || dataUrl, item.name))
+        item.upload = uploadToImageHost(shareDataUrl, item.name)
             .then((url) => { item.hostedUrl = url; renderThumbnails(); })
             .catch(() => { item.failed = true; renderThumbnails(); });
     }
@@ -169,25 +171,40 @@ function renderThumbnails() {
 
 btnPickPhotos.addEventListener("click", () => inputPhotos.click());
 inputPhotos.addEventListener("change", async (e) => {
-    const files = Array.from(e.target.files || []).slice(0, 8);
+    const selectedFiles = Array.from(e.target.files || []);
+    const files = selectedFiles.slice(0, 8);
     if (!files.length) return;
     showToast(hasImageHost() ? "Đang tải ảnh lên..." : "Đang nén ảnh...", 1600);
     const addedPhotos = [];
+    const failedFiles = [];
+    let skippedByLimit = Math.max(0, selectedFiles.length - files.length);
     for (const f of files) {
-        if (uploadedPhotos.length >= 8) break;
-        const res = await prepareImage(f);
-        if (res) {
-            uploadedPhotos.push(res);
-            addedPhotos.push(res);
+        if (uploadedPhotos.length >= 8) {
+            skippedByLimit++;
+            continue;
+        }
+        try {
+            const res = await prepareImage(f);
+            if (res) {
+                uploadedPhotos.push(res);
+                addedPhotos.push(res);
+            } else {
+                failedFiles.push(f.name);
+            }
+        } catch {
+            failedFiles.push(f.name);
         }
     }
     renderThumbnails();
     inputPhotos.value = "";
     await Promise.all(addedPhotos.map((photo) => photo.upload).filter(Boolean));
     const failedUploads = addedPhotos.filter((photo) => photo.failed).length;
-    showToast(failedUploads
-        ? `Đã thêm ${uploadedPhotos.length} ảnh; ${failedUploads} ảnh không tải lên host và sẽ được nhúng vào link.`
-        : `Đã thêm ${uploadedPhotos.length} ảnh 🎄`);
+    const results = [];
+    if (addedPhotos.length) results.push(`đã thêm ${addedPhotos.length} ảnh`);
+    if (failedFiles.length) results.push(`không xử lý được ${failedFiles.length} tệp`);
+    if (failedUploads) results.push(`${failedUploads} ảnh không tải lên host`);
+    if (skippedByLimit) results.push(`đã bỏ qua ${skippedByLimit} tệp vì giới hạn 8 ảnh`);
+    showToast(results.length ? `${results.join("; ")}.` : "Không thêm được ảnh nào.", 4200);
 });
 
 function buildBaseUrl() {
@@ -231,7 +248,7 @@ function buildPayload(includeLocalDataPhotos = true) {
     const photos = [];
     uploadedPhotos.forEach((p) => {
         if (p.hostedUrl) photos.push(p.hostedUrl);
-        else if (includeLocalDataPhotos) photos.push(p.dataUrl);
+        else if (includeLocalDataPhotos) photos.push(p.shareDataUrl || p.dataUrl);
     });
     urlPhotos.forEach((u) => photos.push(u));
     if (photos.length) payload.ph = photos;
@@ -265,7 +282,7 @@ form.addEventListener("submit", async (e) => {
         generatedQrUrl = `${base}#d=${lightCode}`;
         linkSizeWarn.textContent = hasImageHost()
             ? `Link dài ${generatedFullUrl.length} ký tự — mã QR dùng bản gọn để quét nhạy.`
-            : `Ảnh từ máy được gói thẳng vào link nên link dài (${generatedFullUrl.length} ký tự): gửi qua Messenger/Zalo vẫn đủ ảnh, nhưng mã QR sẽ KHÔNG kèm ảnh máy. Muốn QR có ảnh: dán link ảnh HTTPS hoặc dùng máy chủ ảnh có proxy backend.`;
+            : `Ảnh từ máy được gói thẳng vào link nên link dài (${generatedFullUrl.length} ký tự): link đầy đủ có ảnh nhưng mã QR sẽ KHÔNG kèm ảnh máy. Nếu ứng dụng nhắn tin cắt link, hãy dán link ảnh HTTPS hoặc dùng máy chủ ảnh có proxy backend.`;
         linkSizeWarn.classList.remove("hidden");
     } else {
         generatedQrUrl = generatedFullUrl;

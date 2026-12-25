@@ -37,7 +37,7 @@ Khi bật camera, mỗi cử chỉ gọi một lệnh cảnh riêng: nắm tay �
 Mở trực tiếp `/create.html`, nhập nội dung, chọn nhạc và nhấn **TẠO LINK**. Trang chính không hiển thị liên kết tới trang tạo thiệp.
 
 - Để trống mật mã thì link mở thẳng; nhập đủ 4 chữ số thì trang nhận yêu cầu nhập mật mã. Gợi ý là tùy chọn.
-- Có thể thêm tối đa 8 ảnh từ máy hoặc dán link ảnh HTTPS. Ảnh từ máy được nén và nhúng vào dữ liệu của link theo mặc định.
+- Có thể thêm tối đa 8 ảnh từ máy hoặc dán link ảnh HTTPS. Ảnh từ máy có thumbnail nhẹ cho trang tạo thiệp; link lưu bản nén nét tối đa 1280 px để phóng to xem rõ trên điện thoại. Ảnh được nhúng vào dữ liệu link, không tải lên máy chủ mặc định.
 - Chọn **Tạo QR** để tải thiệp PNG kiểu bó hoa (`900×990`) hoặc lá thư (`900×1070`). Mã QR dùng mức sửa lỗi L. Khi link vượt 1.600 ký tự, QR dùng link rút gọn và bỏ ảnh nhúng từ máy; link đầy đủ vẫn giữ ảnh.
 - Mã chia sẻ nằm trong URL hash `#d=...`; dữ liệu được nén khi trình duyệt hỗ trợ, không được mã hóa.
 

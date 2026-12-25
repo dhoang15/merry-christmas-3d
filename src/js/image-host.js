@@ -10,24 +10,37 @@ export const hasImageHost = () => Boolean(IMGBB_API_KEY);
 export function resizeImageFile(file, maxEdge, quality) {
     return new Promise((resolve) => {
         const reader = new FileReader();
+        reader.onerror = () => resolve(null);
         reader.onload = () => {
             const img = new Image();
-            img.onload = () => {
-                const ratio = Math.min(1, maxEdge / Math.max(img.width, img.height));
-                const w = Math.max(1, Math.round(img.width * ratio));
-                const h = Math.max(1, Math.round(img.height * ratio));
-                const c = document.createElement("canvas");
-                c.width = w;
-                c.height = h;
-                c.getContext("2d").drawImage(img, 0, 0, w, h);
-                let url = c.toDataURL("image/webp", quality);
-                if (!url.startsWith("data:image/webp")) url = c.toDataURL("image/jpeg", quality);
-                resolve(url);
-            };
             img.onerror = () => resolve(null);
+            img.onload = () => {
+                try {
+                    if (!img.width || !img.height) {
+                        resolve(null);
+                        return;
+                    }
+                    const ratio = Math.min(1, maxEdge / Math.max(img.width, img.height));
+                    const w = Math.max(1, Math.round(img.width * ratio));
+                    const h = Math.max(1, Math.round(img.height * ratio));
+                    const c = document.createElement("canvas");
+                    c.width = w;
+                    c.height = h;
+                    const context = c.getContext("2d");
+                    if (!context) {
+                        resolve(null);
+                        return;
+                    }
+                    context.drawImage(img, 0, 0, w, h);
+                    let url = c.toDataURL("image/webp", quality);
+                    if (!url.startsWith("data:image/webp")) url = c.toDataURL("image/jpeg", quality);
+                    resolve(url);
+                } catch {
+                    resolve(null);
+                }
+            };
             img.src = reader.result;
         };
-        reader.onerror = () => resolve(null);
         reader.readAsDataURL(file);
     });
 }
