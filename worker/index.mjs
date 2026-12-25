@@ -51,13 +51,13 @@ export default {
         }
 
         if (!env.UPLOAD_LIMITER || typeof env.UPLOAD_LIMITER.limit !== "function") {
-            return errorResponse("upload_service_unavailable", 503, cors);
+            return errorResponse("rate_limiter_unavailable", 503, cors);
         }
         const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
         const { success } = await env.UPLOAD_LIMITER.limit({ key: clientIp });
         if (!success) return errorResponse("rate_limited", 429, cors);
 
-        if (!env.IMGBB_API_KEY) return errorResponse("upload_service_unavailable", 503, cors);
+        if (!env.IMGBB_API_KEY) return errorResponse("image_host_not_configured", 503, cors);
 
         let form;
         try {

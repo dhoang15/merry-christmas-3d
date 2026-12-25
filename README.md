@@ -52,7 +52,7 @@ Không đặt API key bí mật trong mã frontend hoặc commit key lên GitHub
 GitHub Pages chỉ phục vụ file tĩnh, không thể nhận upload an toàn. Repo có một Cloudflare Worker làm proxy: API key ImgBB được giữ trong secret của Worker, không gửi xuống trình duyệt.
 
 1. Tạo API key ImgBB và đăng nhập Cloudflare bằng `npx wrangler login`; không gửi key qua chat hoặc lưu vào file trong repo.
-2. Dùng Wrangler CLI `4.36.0` trở lên. Từ thư mục repo, chạy `npx wrangler deploy` để tạo Worker. Nếu Cloudflare báo `namespace_id` đã dùng, đổi giá trị số `namespace_id` trong `wrangler.toml` thành một số duy nhất trong account.
+2. Dùng Wrangler CLI `4.36.0` trở lên. Từ thư mục repo, chạy `npx wrangler deploy` để tạo Worker. Nếu tài khoản chưa có `workers.dev` subdomain, đăng ký một tên trong Cloudflare Dashboard. Nếu Cloudflare báo `namespace_id` đã dùng, đổi giá trị số `namespace_id` trong `wrangler.toml` thành một số duy nhất trong account.
 3. Chạy `npx wrangler secret put IMGBB_API_KEY` rồi nhập key tại prompt của Wrangler. Lệnh này triển khai phiên bản Worker mới với secret.
 4. Sao chép URL Worker được in sau deploy, rồi đặt `imageUploadEndpoint` trong `src/config.js` thành URL đó kèm `/upload`, ví dụ `https://<worker>.<subdomain>.workers.dev/upload`.
 5. Commit/push thay đổi `src/config.js` để GitHub Pages dùng endpoint mới. `ALLOWED_ORIGIN` trong `wrangler.toml` phải khớp với origin của site; nếu dùng domain riêng, thay giá trị này bằng `https://domain-cua-ban`.

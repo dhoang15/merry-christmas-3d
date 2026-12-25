@@ -112,6 +112,26 @@ test("returns 429 when the per-IP upload limit is reached", async () => {
     assert.deepEqual(await result.json(), { error: "rate_limited" });
 });
 
+test("reports a missing rate limiter without attempting the upload", async () => {
+    const result = await uploadWorker.fetch(
+        makeRequest({ form: makeForm() }),
+        makeEnv({ UPLOAD_LIMITER: undefined })
+    );
+
+    assert.equal(result.status, 503);
+    assert.deepEqual(await result.json(), { error: "rate_limiter_unavailable" });
+});
+
+test("reports a missing image-host secret without exposing its value", async () => {
+    const result = await uploadWorker.fetch(
+        makeRequest({ form: makeForm() }),
+        makeEnv({ IMGBB_API_KEY: undefined })
+    );
+
+    assert.equal(result.status, 503);
+    assert.deepEqual(await result.json(), { error: "image_host_not_configured" });
+});
+
 test("does not return upstream error details or secrets", async () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () => Response.json({ success: false, error: { message: "private detail" } }, { status: 400 });
